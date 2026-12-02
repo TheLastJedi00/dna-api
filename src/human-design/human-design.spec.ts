@@ -258,12 +258,12 @@ function messagesOf(errors: Awaited<ReturnType<typeof validate>>): string[] {
 
 describe('CreateHumanDesignDto (spec 011): mensagens', () => {
   it.each([
-    [{ perfil: '7/3' }, 'Escolha um destes valores: 1/3,'],
-    [{ autoridade: 'X' }, 'Escolha um destes valores: Emocional,'],
-    [{ tipo_aurico: 'X' }, 'Escolha um destes valores: Geradora,'],
+    [{ perfil: '7/3' }, 'perfil: escolha um destes valores: 1/3,'],
+    [{ autoridade: 'X' }, 'autoridade: escolha um destes valores: Emocional,'],
+    [{ tipo_aurico: 'X' }, 'tipo_aurico: escolha um destes valores: Geradora,'],
     [
       { canais: [{ id: '10/20', nome: 'C' }] },
-      'Use o formato do exemplo: 10-20.',
+      'id: use o formato do exemplo: 10-20.',
     ],
     [
       {
@@ -272,7 +272,7 @@ describe('CreateHumanDesignDto (spec 011): mensagens', () => {
           desenho: { sol: 4, terra: 5, lua: 6 },
         },
       },
-      'Use um número inteiro de 1 a 64.',
+      'sol: use um número inteiro de 1 a 64.',
     ],
   ])('responde em português para %j', async (override, esperado) => {
     const errors = await validatePayload(makePayload(override));
