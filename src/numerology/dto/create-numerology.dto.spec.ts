@@ -184,3 +184,41 @@ describe('Numerologia — fim do período (spec 011)', () => {
     },
   );
 });
+
+describe('Numerologia — ano pessoal e extras (spec 011)', () => {
+  it.each([0, 10])('recusa número do ano pessoal %j', async (valor) => {
+    const errors = await errorsOf(
+      CreateNumerologyDto,
+      edit((b) => (b.ano_pessoal.atual.numero = valor)),
+    );
+    expect(hasError(errors, 'ano_pessoal.atual.numero')).toBe(true);
+  });
+
+  it.each([
+    ['tendencias_ocultas', 0],
+    ['tendencias_ocultas', 100],
+    ['numeros_favoraveis', 1.5],
+  ] as const)('recusa %s com %j', async (lista, valor) => {
+    const errors = await errorsOf(
+      CreateNumerologyDto,
+      edit((b) => (b.extras[lista] = [valor])),
+    );
+    expect(hasError(errors, `extras.${lista}`)).toBe(true);
+  });
+
+  it('aceita números favoráveis até 99', async () => {
+    const errors = await errorsOf(
+      CreateNumerologyDto,
+      edit((b) => (b.extras.numeros_favoraveis = [1, 27, 99])),
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it.each([1, 10])('recusa respostas subconscientes %j', async (valor) => {
+    const errors = await errorsOf(
+      CreateNumerologyDto,
+      edit((b) => (b.extras.respostas_subconscientes = valor)),
+    );
+    expect(hasError(errors, 'extras.respostas_subconscientes')).toBe(true);
+  });
+});

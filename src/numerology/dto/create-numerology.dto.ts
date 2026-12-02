@@ -1,4 +1,4 @@
-import { IsArray, IsNumber, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { InteiroEntre } from '../../common/inteiro-entre.decorator';
 import { FAIXAS } from '../numerology.constants';
@@ -50,7 +50,7 @@ export class DesafioDto extends PeriodoDto {
 }
 
 export class AnoPessoalDto {
-  @IsNumber()
+  @InteiroEntre(...FAIXAS.anoPessoal)
   numero!: number;
   @IsString()
   validade!: string;
@@ -68,14 +68,14 @@ export class AnoPessoalDataDto {
 
 export class ExtrasNumerologicosDto {
   @IsArray()
-  @IsNumber({}, { each: true })
+  @InteiroEntre(...FAIXAS.lista, { each: true })
   tendencias_ocultas!: number[];
 
-  @IsNumber()
+  @InteiroEntre(...FAIXAS.respostasSubconscientes)
   respostas_subconscientes!: number;
 
   @IsArray()
-  @IsNumber({}, { each: true })
+  @InteiroEntre(...FAIXAS.lista, { each: true })
   numeros_favoraveis!: number[];
 }
 
