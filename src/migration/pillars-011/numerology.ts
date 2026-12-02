@@ -12,6 +12,12 @@ interface Periodo {
   numero?: unknown;
 }
 
+/**
+ * No último período, um ano a partir deste foi usado em produção para dizer
+ * "sem fim" (`2200`, `2220`): vira "em diante".
+ */
+const ANO_SEM_FIM = 2200;
+
 /** Fins de período em aberto que aparecem nos dados: viram "em diante". */
 const EM_ABERTO = new Set([
   '?',
@@ -52,6 +58,8 @@ const DE_ATE = new RegExp(
 );
 const SO_ATE = new RegExp(String.raw`^(?:até|ate)\s+${DATA}$`, 'i');
 const SO_ANO = /^(\d{4})$/;
+/** Só a data (produção): é o fim do período se for a véspera do aniversário. */
+const SO_DATA = new RegExp(String.raw`^${DATA}$`);
 
 /** Ano com 2 dígitos é deste século (os dados são de 2020 em diante). */
 const ano = (texto: string) =>
@@ -91,8 +99,20 @@ function converterValidade(
     const fim = dataDe(m[1], m[2], m[3]);
     return formatarPeriodo({ inicio: somarDias(somarAnos(fim, -1), 1), fim });
   }
-  m = SO_ANO.exec(t);
   const aniversario = lerNascimento(nascimento);
+  m = SO_DATA.exec(t);
+  if (m) {
+    const fim = dataDe(m[1], m[2], m[3]);
+    const vespera = somarDias(fim, 1);
+    const ehVespera =
+      aniversario &&
+      vespera.getDate() === aniversario.dia &&
+      vespera.getMonth() + 1 === aniversario.mes;
+    return ehVespera
+      ? formatarPeriodo({ inicio: somarDias(somarAnos(fim, -1), 1), fim })
+      : null;
+  }
+  m = SO_ANO.exec(t);
   if (m && aniversario) {
     const inicio = new Date(Number(m[1]), aniversario.mes - 1, aniversario.dia);
     return formatarPeriodo({
@@ -163,6 +183,15 @@ function migrarLista(
     }
 
     let fim = p.fim;
+    // Ano gravado como texto (`"2021"`) vira número.
+    if (typeof fim === 'string' && /^\d{4}$/.test(fim.trim())) {
+      fim = Number(fim.trim());
+      mudou = true;
+    }
+    if (ultimo && typeof fim === 'number' && fim >= ANO_SEM_FIM) {
+      fim = EM_DIANTE;
+      mudou = true;
+    }
     if (typeof fim === 'string') {
       if (ultimo && EM_ABERTO.has(chave(fim))) {
         if (fim !== EM_DIANTE) {

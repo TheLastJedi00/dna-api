@@ -58,10 +58,13 @@ const CENTRO = sinonimos<Centro>({
 });
 
 const TODOS = new Set(['todos', 'todos os centros']);
-const NENHUM = new Set(['', 'nenhum', 'nenhuma', '-', '—']);
+const NENHUM = new Set(['', 'nenhum', 'nenhuma', '-', '—', 'n/a', 'na']);
 const GRUPOS = ['definidos', 'indefinidos', 'abertos'] as const;
 
 const CANAL = /^\d{1,2}-\d{1,2}$/;
+/** Canal gravado como texto em produção: `53-42: Canal da Maturação`. */
+const CANAL_TEXTO = /^(\d{1,2}-\d{1,2})\s*(?::\s*(.*))?$/;
+const PORTAO_TEXTO = /^\d{1,2}$/;
 const PORTOES = /^(\d{1,2})\/(\d{1,2})\s*-\s*(\d{1,2})\/(\d{1,2})$/;
 
 type Doc = Record<string, unknown>;
@@ -150,19 +153,45 @@ function migrarPerfil(doc: Doc, r: Resultado) {
   }
 }
 
-/** Canais e ativações não têm conversão segura: só relatam o que está fora. */
-function conferirFormatos(doc: Doc, r: Resultado) {
-  const canais = (doc.canais as { id?: unknown }[] | undefined) ?? [];
-  canais.forEach((canal, i) => {
-    if (typeof canal?.id !== 'string' || !CANAL.test(canal.id)) {
+/**
+ * Canais: em produção alguns foram gravados como texto (`53-42: Nome`), que
+ * vira `{ id, nome }`. O resto fora do formato só é relatado.
+ */
+function migrarCanais(doc: Doc, r: Resultado) {
+  const canais = (doc.canais as unknown[] | undefined) ?? [];
+  let mudou = false;
+  let pendente = false;
+  const novos = canais.map((canal, i) => {
+    if (typeof canal === 'string') {
+      const m = CANAL_TEXTO.exec(canal.trim());
+      if (m) {
+        mudou = true;
+        return { id: m[1], nome: (m[2] ?? '').trim() };
+      }
+      pendente = true;
+      r.pendencias.push({
+        campo: `canais.${i}`,
+        valor: canal,
+        motivo: 'Canal em texto fora do formato "10-20: Nome".',
+      });
+      return canal;
+    }
+    const id = (canal as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string' || !CANAL.test(id)) {
+      pendente = true;
       r.pendencias.push({
         campo: `canais.${i}.id`,
-        valor: canal?.id,
+        valor: id,
         motivo: 'Canal fora do formato 10-20.',
       });
     }
+    return canal;
   });
+  if (mudou && !pendente) r.mudancas.canais = novos;
+}
 
+/** Ativações: portão em texto (`"49"`) vira número; fora de 1 a 64 é relatado. */
+function migrarAtivacoes(doc: Doc, r: Resultado) {
   const ativacoes = (doc.ativacoes ?? {}) as Record<
     string,
     Record<string, unknown> | undefined
@@ -170,7 +199,15 @@ function conferirFormatos(doc: Doc, r: Resultado) {
   for (const lado of ['personalidade', 'desenho']) {
     for (const planeta of ['sol', 'terra', 'lua']) {
       const valor = ativacoes[lado]?.[planeta];
-      if (!ehInteiroEntre(valor, 1, 64)) {
+      const numero =
+        typeof valor === 'string' && PORTAO_TEXTO.test(valor.trim())
+          ? Number(valor.trim())
+          : valor;
+      if (ehInteiroEntre(numero, 1, 64)) {
+        if (numero !== valor) {
+          r.mudancas[`ativacoes.${lado}.${planeta}`] = numero;
+        }
+      } else {
         r.pendencias.push({
           campo: `ativacoes.${lado}.${planeta}`,
           valor,
@@ -204,7 +241,8 @@ export function migrarDesenhoHumano(doc: Doc): Resultado {
   migrarAutoridade(doc, r);
   migrarPerfil(doc, r);
   migrarCentros(doc.centros_energeticos, r);
-  conferirFormatos(doc, r);
+  migrarCanais(doc, r);
+  migrarAtivacoes(doc, r);
   migrarPortoes(doc, r);
   return r;
 }

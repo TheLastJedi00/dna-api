@@ -218,4 +218,82 @@ describe('migrarNumerologia', () => {
       ]);
     });
   });
+
+  describe('formatos gravados em produção', () => {
+    it('fim em texto numérico vira número e 2200+ no último vira "em diante"', () => {
+      const r = migrarNumerologia(
+        doc({
+          ciclos_de_vida: [
+            periodo(1991, '2021', 3),
+            periodo(2021, '2048', 5),
+            periodo(2048, '2220', 8),
+          ],
+          desafios: [
+            periodo(1991, '2021', 1),
+            periodo(2021, '2048', 2),
+            periodo(2048, '2200', 3),
+          ],
+        }),
+      );
+      expect(r.pendencias).toEqual([]);
+      expect(r.mudancas.ciclos_de_vida).toEqual([
+        periodo(1991, 2021, 3),
+        periodo(2021, 2048, 5),
+        periodo(2048, 'em diante', 8),
+      ]);
+      expect(r.mudancas.desafios).toEqual([
+        periodo(1991, 2021, 1),
+        periodo(2021, 2048, 2),
+        periodo(2048, 'em diante', 3),
+      ]);
+    });
+
+    it('2200 no meio da lista não vira "em diante"', () => {
+      const r = migrarNumerologia(
+        doc({
+          ciclos_de_vida: [
+            periodo(2000, '2200', 3),
+            periodo(2200, 'em diante', 5),
+          ],
+        }),
+      );
+      expect(r.mudancas.ciclos_de_vida).toEqual([
+        periodo(2000, 2200, 3),
+        periodo(2200, 'em diante', 5),
+      ]);
+    });
+
+    it('validade só com a data do fim vira período quando é a véspera do aniversário', () => {
+      const r = migrarNumerologia(
+        doc({
+          ano_pessoal: {
+            atual: { numero: 2, validade: '10/12/2026' },
+            proximo: { numero: 3, validade: '10/12/2027' },
+          },
+        }),
+        '1991-12-11',
+      );
+      expect(r.pendencias).toEqual([]);
+      expect(r.mudancas).toEqual({
+        'ano_pessoal.atual.validade': 'de 11/12/2025 até 10/12/2026',
+        'ano_pessoal.proximo.validade': 'de 11/12/2026 até 10/12/2027',
+      });
+    });
+
+    it('data solta que não é a véspera do aniversário vira pendência', () => {
+      const r = migrarNumerologia(
+        doc({
+          ano_pessoal: {
+            atual: { numero: 2, validade: '10/12/2026' },
+            proximo: { numero: 3, validade: 'de 12/08/2026 até 11/08/2027' },
+          },
+        }),
+        '1991-08-12',
+      );
+      expect(r.mudancas).toEqual({});
+      expect(r.pendencias.map((p) => p.campo)).toEqual([
+        'ano_pessoal.atual.validade',
+      ]);
+    });
+  });
 });

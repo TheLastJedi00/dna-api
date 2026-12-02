@@ -199,4 +199,77 @@ describe('migrarDesenhoHumano', () => {
       ]);
     });
   });
+
+  describe('formatos gravados em produção', () => {
+    it('canal gravado como texto "53-42: Nome" vira { id, nome }', () => {
+      const r = migrarDesenhoHumano(
+        doc({
+          canais: ['53-42: Canal da Maturação', '43-23: Canal da Estruturação'],
+        }),
+      );
+      expect(r.mudancas.canais).toEqual([
+        { id: '53-42', nome: 'Canal da Maturação' },
+        { id: '43-23', nome: 'Canal da Estruturação' },
+      ]);
+      expect(r.pendencias).toEqual([]);
+    });
+
+    it('canal em texto fora do formato vira pendência e nada muda', () => {
+      const r = migrarDesenhoHumano(doc({ canais: ['Canal da Maturação'] }));
+      expect(r.mudancas.canais).toBeUndefined();
+      expect(r.pendencias.map((p) => p.campo)).toEqual(['canais.0']);
+    });
+
+    it('ativação gravada como texto vira número', () => {
+      const r = migrarDesenhoHumano(
+        doc({
+          ativacoes: {
+            personalidade: { sol: '4', terra: '49', lua: '47' },
+            desenho: { sol: 23, terra: 43, lua: '3' },
+          },
+        }),
+      );
+      expect(r.mudancas).toEqual({
+        'ativacoes.personalidade.sol': 4,
+        'ativacoes.personalidade.terra': 49,
+        'ativacoes.personalidade.lua': 47,
+        'ativacoes.desenho.lua': 3,
+      });
+      expect(r.pendencias).toEqual([]);
+    });
+
+    it('ativação em texto fora de 1 a 64 continua pendência', () => {
+      const r = migrarDesenhoHumano(
+        doc({
+          ativacoes: {
+            personalidade: { sol: '65', terra: 49, lua: 10 },
+            desenho: { sol: 23, terra: 43, lua: 15 },
+          },
+        }),
+      );
+      expect(r.mudancas).toEqual({});
+      expect(r.pendencias.map((p) => p.campo)).toEqual([
+        'ativacoes.personalidade.sol',
+      ]);
+    });
+
+    it('abertos "N/A" com os 9 centros nos outros grupos é "nenhum"', () => {
+      const r = migrarDesenhoHumano(
+        doc({
+          centros_energeticos: {
+            definidos: 'Cabeça, Ajna, Esplênico, Raiz',
+            indefinidos: 'Garganta, Centro G, Ego, Sacral, Plexo Solar',
+            abertos: 'N/A',
+          },
+        }),
+      );
+      expect(r.pendencias).toEqual([]);
+      expect(r.mudancas).toEqual({
+        'centros_energeticos.definidos': 'Cabeça, Ajna, Baço, Raiz',
+        'centros_energeticos.indefinidos':
+          'Garganta, G, Coração, Sacral, Plexo Solar',
+        'centros_energeticos.abertos': '',
+      });
+    });
+  });
 });
