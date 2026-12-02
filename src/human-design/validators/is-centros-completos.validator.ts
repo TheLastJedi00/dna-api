@@ -39,7 +39,7 @@ export function IsCentrosCompletos(options?: ValidationOptions) {
         validate: centrosCompletos,
         defaultMessage: buildMessage(
           () =>
-            `Marque cada um dos 9 centros uma única vez (${CENTROS.join(', ')}).`,
+            `$property: marque cada um dos 9 centros uma única vez (${CENTROS.join(', ')}).`,
           options,
         ),
       },
