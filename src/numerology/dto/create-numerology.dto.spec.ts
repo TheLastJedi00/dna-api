@@ -222,3 +222,16 @@ describe('Numerologia — ano pessoal e extras (spec 011)', () => {
     expect(hasError(errors, 'extras.respostas_subconscientes')).toBe(true);
   });
 });
+
+describe('Numerologia — validade do ano pessoal (spec 011)', () => {
+  it.each(['2026', 'até 12/08/26', 'de 12/08/2026 até 11/08/2025'])(
+    'recusa validade %j',
+    async (validade) => {
+      const errors = await errorsOf(
+        CreateNumerologyDto,
+        edit((b) => (b.ano_pessoal.proximo.validade = validade)),
+      );
+      expect(hasError(errors, 'ano_pessoal.proximo.validade')).toBe(true);
+    },
+  );
+});

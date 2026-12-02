@@ -1,7 +1,8 @@
-import { IsArray, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsString, ValidateBy, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { InteiroEntre } from '../../common/inteiro-entre.decorator';
 import { FAIXAS } from '../numerology.constants';
+import { periodoValido } from '../periodo-ano-pessoal';
 import {
   EmDianteSoNoUltimo,
   IsFimDoPeriodo,
@@ -52,7 +53,16 @@ export class DesafioDto extends PeriodoDto {
 export class AnoPessoalDto {
   @InteiroEntre(...FAIXAS.anoPessoal)
   numero!: number;
+  /** Período, ex.: `de 12/08/2025 até 11/08/2026` (decisão 10). */
   @IsString()
+  @ValidateBy({
+    name: 'isPeriodoAnoPessoal',
+    validator: {
+      validate: periodoValido,
+      defaultMessage: () =>
+        '$property: use o formato "de dd/mm/aaaa até dd/mm/aaaa", com o fim depois do início e antes de completar 1 ano.',
+    },
+  })
   validade!: string;
 }
 
