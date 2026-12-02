@@ -22,9 +22,9 @@ function makePayload(overrides: Record<string, unknown> = {}) {
     autoridade: 'Sacral',
     perfil: '1/3',
     centros_energeticos: {
-      definidos: 'Sacral',
-      indefinidos: 'Garganta',
-      abertos: 'Cabeça',
+      definidos: 'Garganta, G, Sacral',
+      indefinidos: 'Cabeça, Ajna, Coração, Plexo Solar, Raiz',
+      abertos: 'Baço',
     },
     canais: [{ id: '34-20', nome: 'Do Carisma' }],
     ativacoes: {
@@ -185,6 +185,65 @@ describe('CreateHumanDesignDto (spec 011): formatos', () => {
         makePayload({ encarnacao: { ...makePayload().encarnacao, portoes } }),
       );
       expect(invalidPaths(errors)).toContain('encarnacao.portoes');
+    },
+  );
+});
+
+describe('CreateHumanDesignDto (spec 011): centros', () => {
+  const centros = (definidos: string, indefinidos: string, abertos: string) =>
+    makePayload({ centros_energeticos: { definidos, indefinidos, abertos } });
+
+  it('aceita os 9 centros distribuídos nos três grupos', async () => {
+    const errors = await validatePayload(
+      centros(
+        'Cabeça, Ajna',
+        'Garganta, G, Coração, Sacral',
+        'Plexo Solar, Baço, Raiz',
+      ),
+    );
+    expect(invalidPaths(errors)).toHaveLength(0);
+  });
+
+  it('aceita grupo vazio', async () => {
+    const todos =
+      'Cabeça, Ajna, Garganta, G, Coração, Sacral, Plexo Solar, Baço, Raiz';
+    const errors = await validatePayload(centros('', todos, ''));
+    expect(invalidPaths(errors)).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'faltando um centro',
+      'Cabeça, Ajna',
+      'Garganta, G, Coração, Sacral',
+      'Plexo Solar, Baço',
+    ],
+    [
+      'repetido em dois grupos',
+      'Cabeça, Ajna, Raiz',
+      'Garganta, G, Coração, Sacral',
+      'Plexo Solar, Baço, Raiz',
+    ],
+    [
+      'nome fora da lista',
+      'Cabeça, Ajna',
+      'Garganta, Centro G, Coração, Sacral',
+      'Plexo Solar, Baço, Raiz',
+    ],
+    ['"Todos" em vez dos nomes', '', 'Todos', ''],
+    [
+      '"Nenhum" como valor',
+      'Nenhum',
+      'Cabeça, Ajna, Garganta, G, Coração, Sacral, Plexo Solar, Baço, Raiz',
+      'Nenhum',
+    ],
+  ])(
+    'recusa centros com %s',
+    async (_caso, definidos, indefinidos, abertos) => {
+      const errors = await validatePayload(
+        centros(definidos, indefinidos, abertos),
+      );
+      expect(invalidPaths(errors)).toContain('centros_energeticos');
     },
   );
 });

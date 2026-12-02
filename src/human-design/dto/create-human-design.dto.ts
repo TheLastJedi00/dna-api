@@ -19,6 +19,7 @@ import {
   TEMAS_DO_NAO_SER,
   TIPOS_AURICOS,
 } from '../human-design.constants';
+import { IsCentrosCompletos } from '../validators/is-centros-completos.validator';
 
 export class CentrosEnergeticosDto {
   @IsString()
@@ -113,6 +114,7 @@ export class CreateHumanDesignDto {
 
   @ValidateNested()
   @Type(() => CentrosEnergeticosDto)
+  @IsCentrosCompletos()
   centros_energeticos!: CentrosEnergeticosDto;
 
   @ValidateNested({ each: true })
