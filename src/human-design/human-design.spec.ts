@@ -248,6 +248,38 @@ describe('CreateHumanDesignDto (spec 011): centros', () => {
   );
 });
 
+/** Mensagens de erro do campo, em todos os níveis. */
+function messagesOf(errors: Awaited<ReturnType<typeof validate>>): string[] {
+  return errors.flatMap((error) => [
+    ...Object.values(error.constraints ?? {}),
+    ...messagesOf(error.children ?? []),
+  ]);
+}
+
+describe('CreateHumanDesignDto (spec 011): mensagens', () => {
+  it.each([
+    [{ perfil: '7/3' }, 'Escolha um destes valores: 1/3,'],
+    [{ autoridade: 'X' }, 'Escolha um destes valores: Emocional,'],
+    [{ tipo_aurico: 'X' }, 'Escolha um destes valores: Geradora,'],
+    [
+      { canais: [{ id: '10/20', nome: 'C' }] },
+      'Use o formato do exemplo: 10-20.',
+    ],
+    [
+      {
+        ativacoes: {
+          personalidade: { sol: 65, terra: 2, lua: 3 },
+          desenho: { sol: 4, terra: 5, lua: 6 },
+        },
+      },
+      'Use um número inteiro de 1 a 64.',
+    ],
+  ])('responde em português para %j', async (override, esperado) => {
+    const errors = await validatePayload(makePayload(override));
+    expect(messagesOf(errors).join(' | ')).toContain(esperado);
+  });
+});
+
 describe('HumanDesign.toPrompt', () => {
   it('inclui o grupo de destino', () => {
     const prompt = new HumanDesign(makePayload()).toPrompt();
