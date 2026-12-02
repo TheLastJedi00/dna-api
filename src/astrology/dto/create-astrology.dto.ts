@@ -1,16 +1,15 @@
-import {
-  IsNumber,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
+import { IsIn, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { InteiroEntre } from '../../common/inteiro-entre.decorator';
+import { emLista } from '../../common/validation-messages';
+import { CASAS, PLANETAS_POR_ELEMENTO, SIGNOS } from '../astrology.constants';
 
 export class PontoAstrologicoDto {
   @IsString()
+  @IsIn(SIGNOS, { message: emLista(SIGNOS) })
   signo!: string;
 
-  @IsNumber()
+  @InteiroEntre(...CASAS)
   casaAstrologica!: number;
 
   @IsOptional()
@@ -19,16 +18,16 @@ export class PontoAstrologicoDto {
 }
 
 export class ElementosDto {
-  @IsNumber()
+  @InteiroEntre(...PLANETAS_POR_ELEMENTO)
   fogo!: number;
 
-  @IsNumber()
+  @InteiroEntre(...PLANETAS_POR_ELEMENTO)
   terra!: number;
 
-  @IsNumber()
+  @InteiroEntre(...PLANETAS_POR_ELEMENTO)
   ar!: number;
 
-  @IsNumber()
+  @InteiroEntre(...PLANETAS_POR_ELEMENTO)
   agua!: number;
 }
 
