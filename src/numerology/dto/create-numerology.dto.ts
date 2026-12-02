@@ -1,33 +1,48 @@
 import { IsArray, IsNumber, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { IsNumberOrString } from '../../common/is-number-or-string.validator';
+import { InteiroEntre } from '../../common/inteiro-entre.decorator';
+import { FAIXAS } from '../numerology.constants';
+
+const [NUM_MIN, NUM_MAX] = FAIXAS.numero;
+const [ANO_MIN, ANO_MAX] = FAIXAS.ano;
 
 export class PerfilNumerologicoDto {
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   motivacao!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   impressao!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   expressao!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   destino!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   missao!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   data_natalicia!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   numero_psiquico!: number;
-  @IsNumber()
+  @InteiroEntre(NUM_MIN, NUM_MAX)
   talento_oculto!: number;
 }
 
-export class PeriodoNumerologicoDto {
-  @IsNumber()
+/** Início e fim de um período, em anos (decisão 11). */
+abstract class PeriodoDto {
+  @InteiroEntre(ANO_MIN, ANO_MAX)
   inicio!: number;
-  /** Idade em que o período termina, ou texto no último (ex.: "em diante"). */
+  /** Ano em que o período termina, ou texto no último (ex.: "em diante"). */
   @IsNumberOrString()
   fim!: number | string;
-  @IsNumber()
+}
+
+/** Ciclo de vida ou momento decisivo. */
+export class PeriodoNumerologicoDto extends PeriodoDto {
+  @InteiroEntre(NUM_MIN, NUM_MAX)
+  numero!: number;
+}
+
+export class DesafioDto extends PeriodoDto {
+  @InteiroEntre(...FAIXAS.desafio)
   numero!: number;
 }
 
@@ -75,9 +90,9 @@ export class CreateNumerologyDto {
   ciclos_de_vida!: PeriodoNumerologicoDto[];
 
   @ValidateNested({ each: true })
-  @Type(() => PeriodoNumerologicoDto)
+  @Type(() => DesafioDto)
   @IsArray()
-  desafios!: PeriodoNumerologicoDto[];
+  desafios!: DesafioDto[];
 
   @ValidateNested({ each: true })
   @Type(() => PeriodoNumerologicoDto)
