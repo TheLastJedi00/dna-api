@@ -1,8 +1,11 @@
 import {
   IsArray,
   IsIn,
-  IsNumber,
+  IsInt,
   IsString,
+  Matches,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -26,19 +29,32 @@ export class CentrosEnergeticosDto {
   abertos!: string;
 }
 
+/** Os dois portões do canal, ex.: `10-20`. */
+const CANAL = /^\d{1,2}-\d{1,2}$/;
+/** Os quatro portões da cruz, ex.: `4/49 - 23/43`. */
+const PORTOES = /^\d{1,2}\/\d{1,2} - \d{1,2}\/\d{1,2}$/;
+
 export class CanalDto {
   @IsString()
+  @Matches(CANAL)
   id!: string;
   @IsString()
   nome!: string;
 }
 
+/** Cada ativação é o portão do planeta, de 1 a 64 (decisão 9). */
 export class PontosAtivacaoDto {
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(64)
   sol!: number;
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(64)
   terra!: number;
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(64)
   lua!: number;
 }
 
@@ -61,6 +77,7 @@ export class CruzEncarnacaoDto {
   @IsString()
   cruz!: string;
   @IsString()
+  @Matches(PORTOES)
   portoes!: string;
   @IsString()
   @IsIn(QUARTOS_DE_CRUZ)

@@ -35,7 +35,7 @@ function makePayload(overrides: Record<string, unknown> = {}) {
       angulo: 'Ângulo Direito',
       grupo_de_destino: 'Pessoal',
       cruz: 'Cruz da Explicação',
-      portoes: '1, 2, 3',
+      portoes: '4/49 - 23/43',
       quarto_de_cruz: 'Quarto 1 - Iniciação',
     },
     ...overrides,
@@ -124,6 +124,69 @@ describe('CreateHumanDesignDto (spec 011)', () => {
     const errors = await validatePayload(makePayload({ [campo]: valor }));
     expect(invalidPaths(errors)).not.toContain(campo);
   });
+});
+
+describe('CreateHumanDesignDto (spec 011): formatos', () => {
+  it.each(['10-20', '1-8', '64-47'])('aceita canal %j', async (id) => {
+    const errors = await validatePayload(
+      makePayload({ canais: [{ id, nome: 'Canal' }] }),
+    );
+    expect(invalidPaths(errors)).toHaveLength(0);
+  });
+
+  it.each(['10 - 20', '10/20', '1020', '100-2', ''])(
+    'recusa canal %j',
+    async (id) => {
+      const errors = await validatePayload(
+        makePayload({ canais: [{ id, nome: 'Canal' }] }),
+      );
+      expect(invalidPaths(errors)).toContain('canais.0.id');
+    },
+  );
+
+  it.each([0, 65, 2.5, -1])('recusa ativação %j', async (valor) => {
+    const errors = await validatePayload(
+      makePayload({
+        ativacoes: {
+          personalidade: { sol: 1, terra: 2, lua: 3 },
+          desenho: { sol: 4, terra: 5, lua: valor },
+        },
+      }),
+    );
+    expect(invalidPaths(errors)).toContain('ativacoes.desenho.lua');
+  });
+
+  it.each([1, 64])('aceita ativação %j', async (valor) => {
+    const errors = await validatePayload(
+      makePayload({
+        ativacoes: {
+          personalidade: { sol: valor, terra: 2, lua: 3 },
+          desenho: { sol: 4, terra: 5, lua: 6 },
+        },
+      }),
+    );
+    expect(invalidPaths(errors)).toHaveLength(0);
+  });
+
+  it.each(['10/15 - 25/30', '4/49 - 23/43'])(
+    'aceita portões %j',
+    async (portoes) => {
+      const errors = await validatePayload(
+        makePayload({ encarnacao: { ...makePayload().encarnacao, portoes } }),
+      );
+      expect(invalidPaths(errors)).toHaveLength(0);
+    },
+  );
+
+  it.each(['1, 2, 3', '4/49-23/43', '4/49 - 23', ''])(
+    'recusa portões %j',
+    async (portoes) => {
+      const errors = await validatePayload(
+        makePayload({ encarnacao: { ...makePayload().encarnacao, portoes } }),
+      );
+      expect(invalidPaths(errors)).toContain('encarnacao.portoes');
+    },
+  );
 });
 
 describe('HumanDesign.toPrompt', () => {
