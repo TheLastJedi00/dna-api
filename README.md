@@ -178,23 +178,71 @@ rotas abaixo são exclusivas de **`ADMIN`/`MANAGER`**; o Analista não alcança 
   reduzido — apenas `fullName` e `isActive`. Sem `id` e sem dados natais, de modo que
   o Manager acompanha a carteira sem acessar os dados pessoais da cliente.
 
-## Desenho Humano — campos enumerados
+## Pilares — o que cada campo aceita
 
-Quatro campos do `POST /human-design/:userId` só aceitam os valores abaixo
-(`@IsIn`, em `src/human-design/human-design.constants.ts`). Qualquer outro valor
-devolve **400** — o formulário do painel oferece exatamente essas opções.
+Os DTOs de Desenho Humano, Numerologia e Astrologia validam lista, faixa e
+formato de cada campo (spec 011). Valor fora da regra devolve **400** com uma
+mensagem por campo que começa pelo caminho dele, por exemplo
+`perfil: escolha um destes valores: 1/3, …` ou
+`ciclos_de_vida.0.numero: use um número inteiro de 1 a 33.` — o painel mostra
+essa mensagem ao lado do campo. Listas e faixas ficam nos `*.constants.ts` de
+cada módulo.
 
-| Campo | Valores aceitos |
+### Desenho Humano
+
+| Campo | Aceita |
 | --- | --- |
 | `tipo_aurico` | `Geradora` · `Geradora Manifestante` · `Projetora` · `Manifestadora` · `Refletora` |
+| `assinatura` / `tema_do_nao_ser` | derivados do tipo áurico (Geradora e GM → Satisfação/Frustração, Projetora → Sucesso/Amargura, Manifestadora → Paz/Raiva, Refletora → Surpresa/Decepção) |
+| `autoridade` | `Emocional` · `Sacral` · `Esplênica` · `Ego` · `Autoprojetada` · `Mental` · `Lunar` |
+| `perfil` | os 12 perfis (`1/3`, `1/4`, `2/4`, `2/5`, `3/5`, `3/6`, `4/6`, `4/1`, `5/1`, `5/2`, `6/2`, `6/3`) |
+| `centros_energeticos` | cada um dos 9 centros (`Cabeça`, `Ajna`, `Garganta`, `G`, `Coração`, `Sacral`, `Plexo Solar`, `Baço`, `Raiz`) exatamente uma vez entre definidos, indefinidos e abertos, separados por vírgula; grupo vazio é `""` |
+| `canais[].id` | `10-20` |
+| `ativacoes.*.*` | portão, inteiro de 1 a 64 |
+| `encarnacao.portoes` | `4/49 - 23/43` |
 | `encarnacao.quarto_de_cruz` | `Quarto 1 - Iniciação` · `Quarto 2 - Civilização` · `Quarto 3 - Dualidade` · `Quarto 4 - Mutação` |
 | `encarnacao.angulo` | `Ângulo Direito` · `Ângulo Esquerdo` · `Justa Posição` |
-| `encarnacao.grupo_de_destino` | `Pessoal` · `Transpessoal` · `Justa Posição` |
+| `encarnacao.grupo_de_destino` | `Pessoal` · `Transpessoal` · `Justa Posição` (derivado do ângulo no formulário) |
 
-`grupo_de_destino` é derivado do `angulo` no formulário (Direito → Pessoal,
-Esquerdo → Transpessoal, Justa Posição → Justa Posição), mas trafega e é validado
-como campo próprio, e entra no `toPrompt()`. Documentos gravados antes dele
-seguem legíveis: a validação só vale para escrita nova.
+### Numerologia
+
+| Campo | Aceita |
+| --- | --- |
+| `perfil.*` | inteiro de 1 a 33 |
+| `ciclos_de_vida` / `momentos_decisivos` | `inicio` ano (1900–2200), `fim` ano depois do início ou `"em diante"` só no último, `numero` 1 a 33 |
+| `desafios` | igual, com `numero` de 0 a 8 |
+| `ano_pessoal.*.numero` | inteiro de 1 a 9 |
+| `ano_pessoal.*.validade` | `de dd/mm/aaaa até dd/mm/aaaa`, fim depois do início e antes de completar 1 ano |
+| `extras.tendencias_ocultas` / `extras.numeros_favoraveis` | inteiros de 1 a 99 |
+| `extras.respostas_subconscientes` | inteiro de 2 a 9 |
+
+### Astrologia
+
+| Campo | Aceita |
+| --- | --- |
+| `*.signo` | os 12 signos (`Áries` … `Peixes`, com acento) |
+| `*.casaAstrologica` | inteiro de 1 a 12 |
+| `*.planetas` | opcional |
+| `elementos.*` | quantidade de planetas, inteiro de 0 a 10 |
+
+### Repopulação dos dados antigos
+
+`scripts/migrate-pillars-011.ts` leva os documentos gravados antes da spec 011
+para essas regras (conversão em `src/migration/pillars-011`, com testes):
+
+```bash
+npx ts-node scripts/migrate-pillars-011.ts --key <service-account.json>          # simulação
+npx ts-node scripts/migrate-pillars-011.ts --apply --key <service-account.json>  # grava
+```
+
+- Simulação por padrão: lista `antes → depois` por documento e as pendências.
+- `--apply` grava um backup JSON das três coleções em `scripts/` (fora do git)
+  e faz `update` só dos campos que mudam; rodar de novo não muda nada.
+- Sinônimos conhecidos são convertidos (`Centro G`, `Esplênico`, `Todos`,
+  `Nenhum`, fim `?` → `em diante`, `até 12/08/26` → período completo…). O que
+  não tem conversão segura fica intacto e aparece como **pendência**, para
+  corrigir pelo formulário.
+- Sem `--key`, usa `FIREBASE_SERVICE_ACCOUNT_JSON`, como a API.
 
 ## Plano Perfeito
 
@@ -217,4 +265,5 @@ npm run build         # build de produção (nest build)
 npm run start:prod    # roda dist/main
 npm test              # testes (jest)
 npx ts-node scripts/migrate-auth-to-firebase.ts --dry-run --key <json>  # migração (spec 010)
+npx ts-node scripts/migrate-pillars-011.ts --key <json>                 # repopulação dos pilares (spec 011)
 ```
