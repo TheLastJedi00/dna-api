@@ -88,6 +88,44 @@ describe('CreateHumanDesignDto', () => {
   });
 });
 
+/** Caminho completo de cada campo inválido, ex.: `ativacoes.desenho.lua`. */
+function invalidPaths(
+  errors: Awaited<ReturnType<typeof validate>>,
+  prefix = '',
+): string[] {
+  return errors.flatMap((error) => {
+    const path = prefix ? `${prefix}.${error.property}` : error.property;
+    return error.children?.length ? invalidPaths(error.children, path) : [path];
+  });
+}
+
+/**
+ * Spec 011: listas fechadas e formatos do formulário também valem na API,
+ * para que nenhum cliente grave um valor que o formulário não oferece.
+ */
+describe('CreateHumanDesignDto (spec 011)', () => {
+  it.each([
+    ['assinatura', 'Alegria'],
+    ['tema_do_nao_ser', 'Tristeza'],
+    ['autoridade', 'Plexo Solar'],
+    ['perfil', '7/3'],
+    ['perfil', '2 / 4'],
+  ])('recusa %s = %j', async (campo, valor) => {
+    const errors = await validatePayload(makePayload({ [campo]: valor }));
+    expect(invalidPaths(errors)).toContain(campo);
+  });
+
+  it.each([
+    ['assinatura', 'Surpresa'],
+    ['tema_do_nao_ser', 'Decepção'],
+    ['autoridade', 'Lunar'],
+    ['perfil', '6/2'],
+  ])('aceita %s = %j', async (campo, valor) => {
+    const errors = await validatePayload(makePayload({ [campo]: valor }));
+    expect(invalidPaths(errors)).not.toContain(campo);
+  });
+});
+
 describe('HumanDesign.toPrompt', () => {
   it('inclui o grupo de destino', () => {
     const prompt = new HumanDesign(makePayload()).toPrompt();

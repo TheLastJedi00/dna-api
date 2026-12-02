@@ -8,8 +8,12 @@ import {
 import { Type } from 'class-transformer';
 import {
   ANGULOS,
+  ASSINATURAS,
+  AUTORIDADES,
   GRUPOS_DE_DESTINO,
+  PERFIS,
   QUARTOS_DE_CRUZ,
+  TEMAS_DO_NAO_SER,
   TIPOS_AURICOS,
 } from '../human-design.constants';
 
@@ -78,12 +82,16 @@ export class CreateHumanDesignDto {
   @IsString()
   estrategia!: string;
   @IsString()
+  @IsIn(ASSINATURAS)
   assinatura!: string;
   @IsString()
+  @IsIn(TEMAS_DO_NAO_SER)
   tema_do_nao_ser!: string;
   @IsString()
+  @IsIn(AUTORIDADES)
   autoridade!: string;
   @IsString()
+  @IsIn(PERFIS)
   perfil!: string;
 
   @ValidateNested()
