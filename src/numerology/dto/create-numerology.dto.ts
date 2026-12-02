@@ -1,8 +1,11 @@
 import { IsArray, IsNumber, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { IsNumberOrString } from '../../common/is-number-or-string.validator';
 import { InteiroEntre } from '../../common/inteiro-entre.decorator';
 import { FAIXAS } from '../numerology.constants';
+import {
+  EmDianteSoNoUltimo,
+  IsFimDoPeriodo,
+} from '../validators/periodo.validators';
 
 const [NUM_MIN, NUM_MAX] = FAIXAS.numero;
 const [ANO_MIN, ANO_MAX] = FAIXAS.ano;
@@ -31,7 +34,7 @@ abstract class PeriodoDto {
   @InteiroEntre(ANO_MIN, ANO_MAX)
   inicio!: number;
   /** Ano em que o período termina, ou texto no último (ex.: "em diante"). */
-  @IsNumberOrString()
+  @IsFimDoPeriodo()
   fim!: number | string;
 }
 
@@ -87,16 +90,19 @@ export class CreateNumerologyDto {
   @ValidateNested({ each: true })
   @Type(() => PeriodoNumerologicoDto)
   @IsArray()
+  @EmDianteSoNoUltimo()
   ciclos_de_vida!: PeriodoNumerologicoDto[];
 
   @ValidateNested({ each: true })
   @Type(() => DesafioDto)
   @IsArray()
+  @EmDianteSoNoUltimo()
   desafios!: DesafioDto[];
 
   @ValidateNested({ each: true })
   @Type(() => PeriodoNumerologicoDto)
   @IsArray()
+  @EmDianteSoNoUltimo()
   momentos_decisivos!: PeriodoNumerologicoDto[];
 
   @ValidateNested()

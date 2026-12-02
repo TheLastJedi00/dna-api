@@ -157,3 +157,30 @@ describe('Numerologia — faixas (spec 011)', () => {
     expect(hasError(errors, 'ciclos_de_vida.0.inicio')).toBe(true);
   });
 });
+
+describe('Numerologia — fim do período (spec 011)', () => {
+  it.each([
+    ['antes do início', 1999],
+    ['igual ao início', 2000],
+    ['fora da faixa', 2300],
+    ['texto que não é "em diante"', 'diante'],
+    ['"?"', '?'],
+  ])('recusa fim %s', async (_caso, fim) => {
+    const errors = await errorsOf(
+      CreateNumerologyDto,
+      edit((b) => ((b.ciclos_de_vida[0] as { fim: unknown }).fim = fim)),
+    );
+    expect(hasError(errors, 'ciclos_de_vida.0.fim')).toBe(true);
+  });
+
+  it.each(['ciclos_de_vida', 'desafios', 'momentos_decisivos'] as const)(
+    'recusa "em diante" antes do último período de %s',
+    async (grupo) => {
+      const errors = await errorsOf(
+        CreateNumerologyDto,
+        edit((b) => ((b[grupo][0] as { fim: unknown }).fim = 'em diante')),
+      );
+      expect(hasError(errors, grupo)).toBe(true);
+    },
+  );
+});
