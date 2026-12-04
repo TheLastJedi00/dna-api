@@ -13,6 +13,8 @@ export class User {
   birthDate?: string;
   birthTime?: string;
   birthPlace?: string;
+  /** Código IBGE do município (spec 012); ausente em cadastros antigos. */
+  birthPlaceIbge?: number;
   isActive!: boolean;
   roles!: string[];
   /** Id de quem cadastrou (Analista ou Manager). Ausente em registros antigos. */
@@ -37,6 +39,7 @@ export class User {
     this.birthDate = data.birthDate;
     this.birthTime = data.birthTime;
     this.birthPlace = data.birthPlace;
+    this.birthPlaceIbge = data.birthPlaceIbge;
     this.isActive = true;
     this.roles = roles ?? (data as any).roles ?? [];
     this.createdBy = data.createdBy;
@@ -61,6 +64,7 @@ export class User {
         | 'birthDate'
         | 'birthTime'
         | 'birthPlace'
+        | 'birthPlaceIbge'
         | 'businessArea'
         | 'pronoun'
       >
@@ -69,7 +73,13 @@ export class User {
     if (data.fullName !== undefined) this.fullName = data.fullName;
     if (data.birthDate !== undefined) this.birthDate = data.birthDate;
     if (data.birthTime !== undefined) this.birthTime = data.birthTime;
-    if (data.birthPlace !== undefined) this.birthPlace = data.birthPlace;
+    if (data.birthPlace !== undefined) {
+      this.birthPlace = data.birthPlace;
+      // O código acompanha o texto: texto novo sem código deixa de ter código.
+      this.birthPlaceIbge = data.birthPlaceIbge;
+    } else if (data.birthPlaceIbge !== undefined) {
+      this.birthPlaceIbge = data.birthPlaceIbge;
+    }
     if (data.businessArea !== undefined) this.businessArea = data.businessArea;
     if (data.pronoun !== undefined) this.pronoun = data.pronoun;
   }

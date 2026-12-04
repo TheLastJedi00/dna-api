@@ -1,4 +1,5 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsMunicipioIbge } from '../../municipios/is-municipio-ibge.decorator';
 import { PRONOUNS } from '../pronoun';
 import type { Pronoun } from '../pronoun';
 
@@ -27,6 +28,11 @@ export class UpdateUserDto {
   @IsString()
   @IsNotEmpty()
   birthPlace?: string;
+
+  /** Código IBGE do município escolhido na lista (spec 012). Trocar `birthPlace` sem ele limpa o código antigo. */
+  @IsOptional()
+  @IsMunicipioIbge()
+  birthPlaceIbge?: number;
 
   /** Texto livre; string vazia limpa o campo. */
   @IsOptional()
