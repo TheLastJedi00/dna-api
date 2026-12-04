@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { AstrologyService } from '../astrology/astrology.service';
 import { HumanDesignService } from '../human-design/human-design.service';
 import { NumerologyService } from '../numerology/numerology.service';
@@ -75,5 +81,23 @@ export class PreenchimentoService {
         );
       }
     }
+  }
+
+  /**
+   * Preenche um pilar vazio de usuário existente (Estratégia 7, decisão 3):
+   * 409 se o pilar existe; 422 com o motivo se não dá para calcular.
+   */
+  async preencher(pilar: Pilar, usuario: UsuarioDoMapa): Promise<void> {
+    const servico = this.servico(pilar);
+    if (await servico.findByUser(usuario.id)) {
+      throw new ConflictException(
+        'O pilar já está preenchido. Edite os dados do pilar.',
+      );
+    }
+    const calculo = this.calcular(usuario)[pilar];
+    if ('motivo' in calculo) {
+      throw new UnprocessableEntityException(calculo.motivo);
+    }
+    await servico.criarAutomatico(calculo.dto as never, calculo.calculadoCom);
   }
 }

@@ -1,4 +1,8 @@
-import { Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { EfemeridesFreeHumanDesign } from './efemerides-free-human-design';
 import { MENSAGEM_SEM_CIDADE } from './preencher';
 import { PreenchimentoService } from './preenchimento.service';
@@ -82,6 +86,34 @@ describe('PreenchimentoService', () => {
       await expect(
         service.preencherNoCadastro({ ...USUARIO, birthDate: 'xx' }),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('preencher (pilar vazio de usuário existente)', () => {
+    it('grava o pilar automático quando não existe', async () => {
+      await service.preencher('astrology', USUARIO);
+      expect(astro.criarAutomatico).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1' }),
+        expect.stringContaining('regras-012'),
+      );
+      expect(hd.criarAutomatico).not.toHaveBeenCalled();
+    });
+
+    it('409 se o pilar já existe', async () => {
+      hd.findByUser.mockResolvedValue({ id: 'hd-1' });
+      await expect(service.preencher('human-design', USUARIO)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(hd.criarAutomatico).not.toHaveBeenCalled();
+    });
+
+    it('422 com a mensagem da cidade se não há município', async () => {
+      const r = service.preencher('human-design', {
+        ...USUARIO,
+        birthPlace: 'Atlântida',
+      });
+      await expect(r).rejects.toThrow(UnprocessableEntityException);
+      await expect(r).rejects.toThrow(MENSAGEM_SEM_CIDADE);
     });
   });
 });
