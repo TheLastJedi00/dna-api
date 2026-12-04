@@ -10,7 +10,7 @@ import { UpdateNumerologyDto } from '../numerology/dto/update-numerology.dto';
  * salvar ou confirmar). Com o `forbidNonWhitelisted` do `ValidationPipe`, o
  * corpo do PATCH que tentar mandá-los é recusado.
  */
-describe.each([
+describe.each<[string, new () => object]>([
   ['human-design', UpdateHumanDesignDto],
   ['numerology', UpdateNumerologyDto],
   ['astrology', UpdateAstrologyDto],
@@ -23,10 +23,10 @@ describe.each([
     'calculadoCom',
     'nascimentoAlterado',
   ])('%s', async (campo) => {
-    const erros = await validate(
-      plainToInstance(Dto, { [campo]: 'x' }) as object,
-      { whitelist: true, forbidNonWhitelisted: true },
-    );
+    const erros = await validate(plainToInstance(Dto, { [campo]: 'x' }), {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
     expect(erros.map((e) => e.property)).toContain(campo);
   });
 });
