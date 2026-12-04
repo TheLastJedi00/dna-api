@@ -83,7 +83,7 @@ export const TEMAS_DO_NAO_SER = [
   'Decepção',
 ] as const;
 
-type TipoAurico = (typeof TIPOS_AURICOS)[number];
+export type TipoAurico = (typeof TIPOS_AURICOS)[number];
 
 /**
  * Assinatura e tema do não-ser derivados do tipo áurico (decisão 6). Geradora
@@ -241,4 +241,44 @@ export const CANAIS: Record<string, string> = {
   '39-55': 'Canal da Emotividade',
   '42-53': 'Canal da Maturação',
   '47-64': 'Canal da Abstração',
+};
+
+/**
+ * Aura, energia, palavra-chave e estratégia pelo tipo áurico (spec 006), iguais
+ * ao `TIPO_AURICO_MAP` do front. Usado no preenchimento automático (spec 012).
+ */
+export const CARACTERISTICAS_DO_TIPO_AURICO: Record<
+  TipoAurico,
+  { aura: string; energia: string; palavra_chave: string; estrategia: string }
+> = {
+  Geradora: {
+    aura: 'Aberta e Envolvente',
+    energia: 'Gera Energia',
+    palavra_chave: 'Construtora',
+    estrategia: 'Responder à Vida',
+  },
+  'Geradora Manifestante': {
+    aura: 'Aberta e Envolvente',
+    energia: 'Gera Energia',
+    palavra_chave: 'Construtora',
+    estrategia: 'Responder à Vida',
+  },
+  Projetora: {
+    aura: 'Focalizada e Absorvente',
+    energia: 'Não Energético',
+    palavra_chave: 'Guia',
+    estrategia: 'Aguardar os Convites',
+  },
+  Manifestadora: {
+    aura: 'Fechada e Repelente',
+    energia: 'Inicia Energia',
+    palavra_chave: 'Guia',
+    estrategia: 'Informar Antes de Agir',
+  },
+  Refletora: {
+    aura: 'Que Tira Amostras',
+    energia: 'Não Energético',
+    palavra_chave: 'Discernidora',
+    estrategia: 'Aguardar o Ciclo Lunar',
+  },
 };
