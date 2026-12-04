@@ -74,3 +74,6 @@ scripts/backup-human-design-*.json
 
 # backups gerados pela migração da spec 011
 scripts/backup-pillars-011-*.json
+
+# relatórios da calibração da spec 012 (têm dados reais)
+scripts/calibracao-012-*.md
