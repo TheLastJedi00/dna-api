@@ -29,6 +29,7 @@ describe('PreenchimentoService', () => {
   let num: ReturnType<typeof makePilar>;
   let astro: ReturnType<typeof makePilar>;
   let service: PreenchimentoService;
+  let cache: { del: jest.Mock };
   let warn: jest.SpyInstance;
   let error: jest.SpyInstance;
 
@@ -36,11 +37,13 @@ describe('PreenchimentoService', () => {
     hd = makePilar();
     num = makePilar();
     astro = makePilar();
+    cache = { del: jest.fn().mockResolvedValue(undefined) };
     service = new PreenchimentoService(
       hd as never,
       num as never,
       astro as never,
       new EfemeridesFreeHumanDesign(),
+      cache as never,
     );
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
@@ -57,6 +60,7 @@ describe('PreenchimentoService', () => {
       );
       expect(num.criarAutomatico).toHaveBeenCalledTimes(1);
       expect(astro.criarAutomatico).toHaveBeenCalledTimes(1);
+      expect(cache.del).toHaveBeenCalledWith('dna-status:user-1');
     });
 
     it('sem município: grava só a Numerologia e registra o motivo no log', async () => {
@@ -97,6 +101,7 @@ describe('PreenchimentoService', () => {
         expect.stringContaining('regras-012'),
       );
       expect(hd.criarAutomatico).not.toHaveBeenCalled();
+      expect(cache.del).toHaveBeenCalledWith('dna-status:user-1');
     });
 
     it('409 se o pilar já existe', async () => {

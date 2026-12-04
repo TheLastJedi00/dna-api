@@ -9,6 +9,7 @@ import { AstrologyService } from '../astrology/astrology.service';
 import { HumanDesignService } from '../human-design/human-design.service';
 import { NumerologyService } from '../numerology/numerology.service';
 import { estaARevisar } from '../common/revisao';
+import { CacheService } from '../redis/cache.service';
 import type { Efemerides } from './efemerides';
 import {
   Pilar,
@@ -56,7 +57,13 @@ export class PreenchimentoService {
     private readonly numerology: NumerologyService,
     private readonly astrology: AstrologyService,
     @Inject(EFEMERIDES) private readonly efemerides: Efemerides,
+    private readonly cache: CacheService,
   ) {}
+
+  /** O `dna-status` (em cache) diz se o pilar existe: invalida ao criar. */
+  private async invalidarStatus(userId: string): Promise<void> {
+    await this.cache.del(`dna-status:${userId}`);
+  }
 
   protected servico(pilar: Pilar): ServicoDePilar {
     return {
@@ -99,6 +106,7 @@ export class PreenchimentoService {
         );
       }
     }
+    await this.invalidarStatus(usuario.id).catch(() => undefined);
   }
 
   /**
@@ -117,6 +125,7 @@ export class PreenchimentoService {
       throw new UnprocessableEntityException(calculo.motivo);
     }
     await servico.criarAutomatico(calculo.dto as never, calculo.calculadoCom);
+    await this.invalidarStatus(usuario.id);
   }
 
   /**
