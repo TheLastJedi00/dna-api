@@ -94,4 +94,54 @@ describe('SupplyService — perfect-plain', () => {
     expect(result).toHaveLength(1);
     expect(gemini.generateTopics).toHaveBeenCalledTimes(1);
   });
+
+  describe('pilar "A revisar" bloqueia a geração (spec 012)', () => {
+    const MENSAGEM = 'Confirme os dados do pilar antes de gerar a análise';
+    const aRevisar = (texto: string) => ({
+      toPrompt: () => texto,
+      revisao: 'a_revisar',
+    });
+
+    it.each(['human-design', 'numerology', 'astrology'])(
+      '%s a revisar: 409 e nada é gerado',
+      async (pilar) => {
+        const mocks = { 'human-design': hd, numerology: num, astrology: astro };
+        mocks[pilar as keyof typeof mocks].findOneByUser.mockResolvedValue(
+          aRevisar('X'),
+        );
+        const r = service.createModuleByUserIdAndPillar('u1', pilar, 'm');
+        await expect(r).rejects.toThrow(ConflictException);
+        await expect(r).rejects.toThrow(MENSAGEM);
+        expect(gemini.generateTopics).not.toHaveBeenCalled();
+      },
+    );
+
+    it('plano perfeito com um dos 3 a revisar: 409 com a mesma mensagem', async () => {
+      astro.findOneByUser.mockResolvedValue(aRevisar('ASTRO'));
+      await expect(
+        service.createModuleByUserIdAndPillar('u1', 'perfect-plain', 'pp'),
+      ).rejects.toThrow(MENSAGEM);
+    });
+
+    it('pilar inteiro (/supply/:pillar/:userId) também é bloqueado', async () => {
+      hd.findOneByUser.mockResolvedValue(aRevisar('HD'));
+      await expect(
+        service.createFullPillarByUserId('u1', 'human-design'),
+      ).rejects.toThrow(MENSAGEM);
+      expect(gemini.generateTopics).not.toHaveBeenCalled();
+    });
+
+    it('revisado ou manual (sem revisao) gera normalmente', async () => {
+      hd.findOneByUser.mockResolvedValue({
+        toPrompt: () => 'HD',
+        revisao: 'revisado',
+      });
+      await service.createModuleByUserIdAndPillar(
+        'u1',
+        'human-design',
+        'perfil',
+      );
+      expect(gemini.generateTopics).toHaveBeenCalledTimes(1);
+    });
+  });
 });

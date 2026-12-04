@@ -19,6 +19,7 @@ import { SupplyRepository } from './supply.repository';
 import { NumerologyService } from '../numerology/numerology.service';
 import { AstrologyService } from '../astrology/astrology.service';
 import { CacheService } from '../redis/cache.service';
+import { estaARevisar, Revisao } from '../common/revisao';
 
 const SUPPLY_CACHE_TTL = 60 * 60; // 1h
 
@@ -48,14 +49,27 @@ export class SupplyService {
    * usa o próprio dado; para `perfect-plain`, combina os 3 (reaproveitamento).
    */
   private async buildDnaPrompt(id: string, pillar: string): Promise<string> {
+    const pilares = await this.pilaresDoPrompt(id, pillar);
+    // Spec 012: pilar preenchido automaticamente precisa ser revisado antes.
+    if (pilares.some(estaARevisar)) {
+      throw new ConflictException(
+        'Confirme os dados do pilar antes de gerar a análise',
+      );
+    }
+    return pilares.map((p) => p.toPrompt()).join('\n');
+  }
+
+  private async pilaresDoPrompt(
+    id: string,
+    pillar: string,
+  ): Promise<{ toPrompt(): string; revisao?: Revisao }[]> {
     if (pillar === 'perfect-plain') {
       try {
-        const [hd, num, astro] = await Promise.all([
+        return await Promise.all([
           this.humanDesignService.findOneByUser(id),
           this.numerologyService.findOneByUser(id),
           this.astrologyService.findOneByUser(id),
         ]);
-        return `${hd.toPrompt()}\n${num.toPrompt()}\n${astro.toPrompt()}`;
       } catch {
         throw new ConflictException(
           'Gere os dados dos 3 pilares (Desenho Humano, Numerologia e Astrologia) antes de criar o Plano Perfeito.',
@@ -63,13 +77,13 @@ export class SupplyService {
       }
     }
     if (pillar === 'human-design') {
-      return (await this.humanDesignService.findOneByUser(id)).toPrompt();
+      return [await this.humanDesignService.findOneByUser(id)];
     }
     if (pillar === 'numerology') {
-      return (await this.numerologyService.findOneByUser(id)).toPrompt();
+      return [await this.numerologyService.findOneByUser(id)];
     }
     if (pillar === 'astrology') {
-      return (await this.astrologyService.findOneByUser(id)).toPrompt();
+      return [await this.astrologyService.findOneByUser(id)];
     }
     throw new ConflictException(`Pilar "${pillar}" inválido.`);
   }

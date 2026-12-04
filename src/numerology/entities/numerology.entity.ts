@@ -1,3 +1,4 @@
+import { CamposDeRevisao, Origem, Revisao } from '../../common/revisao';
 import { randomUUID } from 'crypto';
 
 export class PerfilNumerologico {
@@ -33,9 +34,15 @@ export class ExtrasNumerologicos {
   numeros_favoraveis!: number[];
 }
 
-export class Numerology {
+export class Numerology implements CamposDeRevisao {
   userId!: string;
   id: string = randomUUID();
+  origem?: Origem;
+  revisao?: Revisao;
+  revisadoPor?: string;
+  revisadoEm?: string;
+  calculadoCom?: string;
+  nascimentoAlterado?: boolean;
   perfil!: PerfilNumerologico;
   ciclos_de_vida!: PeriodoNumerologico[];
   desafios!: PeriodoNumerologico[];
