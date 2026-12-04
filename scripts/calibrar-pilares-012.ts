@@ -20,15 +20,21 @@ import {
   Comparacao,
   resumir,
 } from '../src/mapa-natal/calibracao';
+import {
+  calcularAstrologia,
+  PontoDosElementos,
+} from '../src/mapa-natal/astrologia/astrologia';
+import { calcularDesenhoHumano } from '../src/mapa-natal/desenho-humano/desenho-humano';
 import { Efemerides } from '../src/mapa-natal/efemerides';
 import { EfemeridesFreeHumanDesign } from '../src/mapa-natal/efemerides-free-human-design';
 import { instanteUtc, localDoNascimento } from '../src/mapa-natal/momento';
-import { casaDe, portaoELinha, signoDe } from '../src/mapa-natal/roda';
+import { calcularNumerologia } from '../src/mapa-natal/numerologia/numerologia';
 
-const COLECOES = ['human-design', 'astrology'] as const;
+const COLECOES = ['human-design', 'numerology', 'astrology'] as const;
 type Colecao = (typeof COLECOES)[number];
 
 interface Usuario {
+  fullName?: string;
   birthDate?: string;
   birthTime?: string;
   birthPlace?: string;
@@ -63,7 +69,15 @@ function initFirebase(keyPath?: string, projetoAdc?: string) {
   return { db: admin.firestore(app), projeto: conta.project_id ?? 'projeto' };
 }
 
-/** O que dá para calcular de cada pilar. Ampliado na Fase 4. */
+/** Hipóteses de contagem dos elementos da Astrologia (decisão pendente). */
+const HIPOTESES: Record<string, PontoDosElementos[]> = {
+  '10 planetas': ['planetas'],
+  '+ Nodo': ['planetas', 'nodo_norte'],
+  '+ Asc e MC': ['planetas', 'ascendente', 'meio_do_ceu'],
+  '+ Nodo, Asc e MC': ['planetas', 'nodo_norte', 'ascendente', 'meio_do_ceu'],
+};
+
+/** Cada pilar calculado, achatado em caminho → valor. */
 function calcular(
   usuario: Usuario,
   efemerides: Efemerides,
@@ -76,30 +90,43 @@ function calcular(
     usuario.birthTime,
     local.fuso,
   );
-  const p = efemerides.posicoes(instante);
-  const d = efemerides.posicoesDoDesenho(instante);
-  const casas = efemerides.casas(instante, local);
-  const portao = (longitude: number) => portaoELinha(longitude).portao;
-  return {
-    'human-design': {
-      'ativacoes.personalidade.sol': portao(p.sol),
-      'ativacoes.personalidade.terra': portao(p.terra),
-      'ativacoes.personalidade.lua': portao(p.lua),
-      'ativacoes.desenho.sol': portao(d.sol),
-      'ativacoes.desenho.terra': portao(d.terra),
-      'ativacoes.desenho.lua': portao(d.lua),
-    },
-    astrology: {
-      'triadeAstrologica.sol.signo': signoDe(p.sol),
-      'triadeAstrologica.sol.casaAstrologica': casaDe(p.sol, casas.cuspides),
-      'triadeAstrologica.ascendente.signo': signoDe(casas.ascendente),
-      'triadeAstrologica.lua.signo': signoDe(p.lua),
-      'triadeAstrologica.lua.casaAstrologica': casaDe(p.lua, casas.cuspides),
-      'meioDoCeu.signo': signoDe(casas.meioDoCeu),
-      'dinheiro.signo': signoDe(casas.cuspides[1]),
-      'comunicacao.signo': signoDe(casas.cuspides[2]),
-    },
+  const astrologia: Campos = achatar(
+    calcularAstrologia('', instante, local, efemerides),
+  );
+  for (const [nome, pontos] of Object.entries(HIPOTESES)) {
+    const { elementos } = calcularAstrologia('', instante, local, efemerides, {
+      elementos: pontos,
+    });
+    for (const [elemento, valor] of Object.entries(elementos)) {
+      astrologia[`elementos.${elemento} [${nome}]`] = valor;
+    }
+  }
+  delete astrologia.userId;
+  const semUsuario = (campos: Campos) => {
+    delete campos.userId;
+    return campos;
   };
+  return {
+    'human-design': semUsuario(
+      achatar(calcularDesenhoHumano('', instante, efemerides)),
+    ),
+    numerology: semUsuario(
+      achatar(
+        calcularNumerologia('', usuario.fullName ?? '', usuario.birthDate),
+      ),
+    ),
+    astrology: astrologia,
+  };
+}
+
+/** Campo de hipótese (`elementos.fogo [x]`) compara com o campo gravado. */
+function gravadoComHipoteses(gravado: Campos, calculado: Campos): Campos {
+  const resultado = { ...gravado };
+  for (const campo of Object.keys(calculado)) {
+    const base = /^(.+) \[.+\]$/.exec(campo)?.[1];
+    if (base) resultado[campo] = gravado[base];
+  }
+  return resultado;
 }
 
 const mostrar = (valor: unknown) => JSON.stringify(valor) ?? '—';
@@ -121,6 +148,7 @@ async function main() {
   ];
   const todas: Record<Colecao, Comparacao[]> = {
     'human-design': [],
+    numerology: [],
     astrology: [],
   };
   const semCalculo: string[] = [];
@@ -139,7 +167,10 @@ async function main() {
         semCalculo.push(`- ${colecao} de ${userId}: ${calculado}`);
         continue;
       }
-      const comparacoes = comparar(achatar(pilar), calculado[colecao]);
+      const comparacoes = comparar(
+        gravadoComHipoteses(achatar(pilar), calculado[colecao]),
+        calculado[colecao],
+      );
       todas[colecao].push(...comparacoes);
       const erradas = comparacoes.filter((c) => !c.igual);
       if (erradas.length > 0) {
