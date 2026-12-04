@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import { IsMunicipioIbge } from '../../municipios/is-municipio-ibge.decorator';
 import { PRONOUNS } from '../pronoun';
 import type { Pronoun } from '../pronoun';
 
@@ -32,6 +33,11 @@ export class CreateUserDto {
   @IsString()
   @IsNotEmpty()
   birthPlace!: string;
+
+  /** Código IBGE do município escolhido na lista (spec 012). Cadastros antigos não têm. */
+  @IsOptional()
+  @IsMunicipioIbge()
+  birthPlaceIbge?: number;
 
   /** Ramo/segmento da empresa. Texto livre. */
   @IsOptional()

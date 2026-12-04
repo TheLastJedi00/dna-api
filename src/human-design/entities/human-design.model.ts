@@ -1,3 +1,4 @@
+import { CamposDeRevisao, Origem, Revisao } from '../../common/revisao';
 import { randomUUID } from 'crypto';
 
 export class Canal {
@@ -30,9 +31,15 @@ export class Encarnacao {
   quarto_de_cruz!: string;
 }
 
-export class HumanDesign {
+export class HumanDesign implements CamposDeRevisao {
   userId!: string;
   id: string = randomUUID();
+  origem?: Origem;
+  revisao?: Revisao;
+  revisadoPor?: string;
+  revisadoEm?: string;
+  calculadoCom?: string;
+  nascimentoAlterado?: boolean;
   tipo_aurico!: string;
   aura!: string;
   energia!: string;

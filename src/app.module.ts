@@ -15,6 +15,8 @@ import { DnaStatusModule } from './dna-status/dna-status.module';
 import { NumerologyModule } from './numerology/numerology.module';
 import { AstrologyModule } from './astrology/astrology.module';
 import { AnalystsModule } from './analysts/analysts.module';
+import { MunicipiosModule } from './municipios/municipios.module';
+import { PreenchimentoModule } from './mapa-natal/preenchimento.module';
 
 @Module({
   imports: [
@@ -41,6 +43,8 @@ import { AnalystsModule } from './analysts/analysts.module';
     NumerologyModule,
     AstrologyModule,
     AnalystsModule,
+    MunicipiosModule,
+    PreenchimentoModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

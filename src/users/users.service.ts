@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -12,6 +13,18 @@ import { User } from './entities/user.entity';
 import { AccessStatus, AuthService } from '../auth/auth.service';
 import { Roles } from '../enums/role.enum';
 import { applyListQuery, assertDirection } from '../common/list-query';
+import {
+  CampoDoMapa,
+  PreenchimentoService,
+} from '../mapa-natal/preenchimento.service';
+
+const CAMPOS_DO_MAPA: CampoDoMapa[] = [
+  'fullName',
+  'birthDate',
+  'birthTime',
+  'birthPlace',
+  'birthPlaceIbge',
+];
 
 /**
  * Usuário como sai na resposta: os dados do documento + o nome de quem o
@@ -37,9 +50,12 @@ export type UserDetailView = Omit<UserView, 'email'> & {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly repository: UsersRepository,
     private readonly auth: AuthService,
+    private readonly preenchimento: PreenchimentoService,
   ) {}
 
   /**
@@ -66,6 +82,15 @@ export class UsersService {
     } catch (e) {
       await this.auth.removeAccount(id);
       throw e;
+    }
+    // Spec 012: pilares calculados do cadastro, "A revisar". Falha aqui não
+    // desfaz o cadastro: a Analista preenche depois pela ficha.
+    try {
+      await this.preenchimento.preencherNoCadastro(profile);
+    } catch (e) {
+      this.logger.error(
+        `Preenchimento automático do usuário ${id} falhou: ${(e as Error).message}`,
+      );
     }
     return { id };
   }
@@ -259,8 +284,21 @@ export class UsersService {
     requester?: { id: string; roles: string[] },
   ) {
     const user = await this.loadManageable(id, requester);
+    const antes = CAMPOS_DO_MAPA.map((campo) => user[campo]);
     user.applyUpdate(data);
-    return await this.repository.update(id, user);
+    const atualizado = await this.repository.update(id, user);
+    // Spec 012: pilares dependem desses campos; recalcula o que for preciso.
+    const alterados = CAMPOS_DO_MAPA.filter((c, i) => user[c] !== antes[i]);
+    if (alterados.length > 0) {
+      try {
+        await this.preenchimento.recalcular(user, alterados);
+      } catch (e) {
+        this.logger.error(
+          `Recálculo dos pilares do usuário ${id} falhou: ${(e as Error).message}`,
+        );
+      }
+    }
+    return atualizado;
   }
 
   /** Carrega o usuário garantindo existência (404) e posse do requisitante (403). */

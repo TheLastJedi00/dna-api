@@ -1,0 +1,39 @@
+Este projeto inclui dados e material de terceiros:
+
+- Municípios brasileiros (código IBGE, nome, UF, latitude, longitude)
+  Fonte: https://github.com/kelvins/municipios-brasileiros
+  Copyright (c) 2016 Kelvin S. do Prado
+  Licença MIT. Arquivo: src/municipios/municipios.data.ts
+  (o fuso horário de cada município é atribuído por este projeto, por UF).
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+- Nomes das 192 cruzes de encarnação do Desenho Humano (traduzidos)
+  Fonte: https://github.com/gbevin/GatesOfHumanity (crosses.tsv)
+  Licença Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+  Arquivo: src/human-design/human-design.constants.ts (CRUZES).
+  Modificação: nomes traduzidos para o português por este projeto.
+
+- Nomes dos 36 canais do Desenho Humano (traduzidos)
+  Fonte: https://github.com/adamblvck/free-human-design
+  Copyright (c) 2026 Adam Blvck / Blvck Studios. Licença MIT.
+  Arquivo: src/human-design/human-design.constants.ts (CANAIS).
+
+- Efemérides: free-human-design (MIT), dependência npm, com astronomia (MIT),
+  luxon (MIT), @vvo/tzdb (MIT) e city-timezones (MIT).

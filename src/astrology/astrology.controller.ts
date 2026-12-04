@@ -16,6 +16,7 @@ import { Roles } from '../enums/role.enum';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { OwnershipGuard } from '../auth/guards/ownership.guard';
+import { Ownership } from '../decorators/ownership.decorator';
 
 @Controller('astrology')
 @UseGuards(AuthGuard, RoleGuard)
@@ -45,8 +46,20 @@ export class AstrologyController {
   async update(
     @Param('id') id: string,
     @Body() updateAstrologyDto: UpdateAstrologyDto,
+    @Ownership('id') revisorId: string,
   ) {
-    return await this.astrologyService.update(id, updateAstrologyDto);
+    return await this.astrologyService.update(
+      id,
+      updateAstrologyDto,
+      revisorId,
+    );
+  }
+
+  /** Spec 012: "Confirmar sem alterar" o pilar preenchido automaticamente. */
+  @Post(':id/confirmar')
+  @Role(Roles.ADMIN)
+  async confirmar(@Param('id') id: string, @Ownership('id') revisorId: string) {
+    return await this.astrologyService.confirmar(id, revisorId);
   }
 
   @Delete(':id')

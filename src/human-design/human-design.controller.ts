@@ -16,6 +16,7 @@ import { Roles } from '../enums/role.enum';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { OwnershipGuard } from '../auth/guards/ownership.guard';
+import { Ownership } from '../decorators/ownership.decorator';
 
 @Controller('human-design')
 @UseGuards(AuthGuard, RoleGuard)
@@ -45,8 +46,20 @@ export class HumanDesignController {
   async update(
     @Param('id') id: string,
     @Body() updateHumanDesignDto: UpdateHumanDesignDto,
+    @Ownership('id') revisorId: string,
   ) {
-    return await this.humanDesignService.update(id, updateHumanDesignDto);
+    return await this.humanDesignService.update(
+      id,
+      updateHumanDesignDto,
+      revisorId,
+    );
+  }
+
+  /** Spec 012: "Confirmar sem alterar" o pilar preenchido automaticamente. */
+  @Post(':id/confirmar')
+  @Role(Roles.ADMIN)
+  async confirmar(@Param('id') id: string, @Ownership('id') revisorId: string) {
+    return await this.humanDesignService.confirmar(id, revisorId);
   }
 
   @Delete(':id')
