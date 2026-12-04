@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { BaseFirestoreRepository } from '../firebase/base-firestore.repository';
+import { CamposDeRevisao } from './revisao';
 
 /**
  * Regra comum dos três pilares (human-design, numerology, astrology):
@@ -8,7 +9,7 @@ import { BaseFirestoreRepository } from '../firebase/base-firestore.repository';
  * mensagens de erro) e como instanciar a entidade a partir do DTO de criação.
  */
 export abstract class PillarService<
-  TEntity extends { id: string },
+  TEntity extends { id: string } & CamposDeRevisao,
   TCreateDto,
   TUpdateDto,
 > {
@@ -19,9 +20,25 @@ export abstract class PillarService<
 
   protected abstract instantiate(dto: TCreateDto): TEntity;
 
+  /** Pilar feito à mão pela Analista. */
   async create(dto: TCreateDto): Promise<void> {
     const obj = this.instantiate(dto);
+    obj.origem = 'manual';
     await this.repository.create(obj);
+  }
+
+  /** Pilar calculado do cadastro: fica "A revisar" até a Analista confirmar. */
+  async criarAutomatico(dto: TCreateDto, calculadoCom: string): Promise<void> {
+    const obj = this.instantiate(dto);
+    obj.origem = 'automatico';
+    obj.revisao = 'a_revisar';
+    obj.calculadoCom = calculadoCom;
+    await this.repository.create(obj);
+  }
+
+  /** Pilar do usuário, ou `null` (sem 404). */
+  async findByUser(userId: string): Promise<TEntity | null> {
+    return this.repository.findByUserId(userId);
   }
 
   async findOne(id: string): Promise<TEntity> {

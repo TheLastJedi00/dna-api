@@ -60,6 +60,7 @@ describe('UsersService — CRUD de usuários', () => {
     findEmailsByIds: jest.Mock;
     findAccount: jest.Mock;
   };
+  let preenchimento: { preencherNoCadastro: jest.Mock; recalcular: jest.Mock };
 
   beforeEach(() => {
     repo = {
@@ -75,7 +76,11 @@ describe('UsersService — CRUD de usuários', () => {
       findEmailsByIds: jest.fn().mockResolvedValue(new Map()),
       findAccount: jest.fn().mockResolvedValue(null),
     };
-    service = new UsersService(repo as any, auth as any);
+    preenchimento = {
+      preencherNoCadastro: jest.fn().mockResolvedValue(undefined),
+      recalcular: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new UsersService(repo as any, auth as any, preenchimento as any);
   });
 
   describe('findAllActiveUsers (listagem)', () => {
@@ -250,6 +255,26 @@ describe('UsersService — CRUD de usuários', () => {
         'firestore fora',
       );
       expect(auth.removeAccount).toHaveBeenCalledWith('uid-ana');
+      expect(preenchimento.preencherNoCadastro).not.toHaveBeenCalled();
+    });
+
+    it('preenche os pilares depois de gravar o perfil (spec 012)', async () => {
+      auth.createAccount.mockResolvedValue({ id: 'uid-ana' });
+      await service.createUser(data, 'analyst-1');
+      const [[persisted]] = repo.create.mock.calls as [[User]];
+      expect(preenchimento.preencherNoCadastro).toHaveBeenCalledWith(persisted);
+      expect(repo.create.mock.invocationCallOrder[0]).toBeLessThan(
+        preenchimento.preencherNoCadastro.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('falha no preenchimento não desfaz o cadastro', async () => {
+      auth.createAccount.mockResolvedValue({ id: 'uid-ana' });
+      preenchimento.preencherNoCadastro.mockRejectedValue(new Error('x'));
+      await expect(service.createUser(data, 'analyst-1')).resolves.toEqual({
+        id: 'uid-ana',
+      });
+      expect(auth.removeAccount).not.toHaveBeenCalled();
     });
   });
 

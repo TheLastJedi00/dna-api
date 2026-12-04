@@ -1,0 +1,87 @@
+import { Logger } from '@nestjs/common';
+import { EfemeridesFreeHumanDesign } from './efemerides-free-human-design';
+import { MENSAGEM_SEM_CIDADE } from './preencher';
+import { PreenchimentoService } from './preenchimento.service';
+
+function makePilar() {
+  return {
+    criarAutomatico: jest.fn().mockResolvedValue(undefined),
+    findByUser: jest.fn().mockResolvedValue(null),
+    recalcular: jest.fn().mockResolvedValue(undefined),
+    marcarNascimentoAlterado: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+const USUARIO = {
+  id: 'user-1',
+  fullName: 'Bárbara Farias da Cruz',
+  birthDate: '2000-08-12',
+  birthTime: '18:25',
+  birthPlace: 'Belém-PA',
+};
+
+describe('PreenchimentoService', () => {
+  let hd: ReturnType<typeof makePilar>;
+  let num: ReturnType<typeof makePilar>;
+  let astro: ReturnType<typeof makePilar>;
+  let service: PreenchimentoService;
+  let warn: jest.SpyInstance;
+  let error: jest.SpyInstance;
+
+  beforeEach(() => {
+    hd = makePilar();
+    num = makePilar();
+    astro = makePilar();
+    service = new PreenchimentoService(
+      hd as never,
+      num as never,
+      astro as never,
+      new EfemeridesFreeHumanDesign(),
+    );
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  describe('preencherNoCadastro', () => {
+    it('grava os três pilares como automáticos', async () => {
+      await service.preencherNoCadastro(USUARIO);
+      expect(hd.criarAutomatico).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', perfil: '2/4' }),
+        expect.stringContaining('regras-012'),
+      );
+      expect(num.criarAutomatico).toHaveBeenCalledTimes(1);
+      expect(astro.criarAutomatico).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem município: grava só a Numerologia e registra o motivo no log', async () => {
+      await service.preencherNoCadastro({
+        ...USUARIO,
+        birthPlace: 'Atlântida',
+      });
+      expect(num.criarAutomatico).toHaveBeenCalledTimes(1);
+      expect(hd.criarAutomatico).not.toHaveBeenCalled();
+      expect(astro.criarAutomatico).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(MENSAGEM_SEM_CIDADE),
+      );
+    });
+
+    it('falha ao gravar um pilar: vai para o log e não interrompe os outros', async () => {
+      hd.criarAutomatico.mockRejectedValue(new Error('firestore fora'));
+      await expect(
+        service.preencherNoCadastro(USUARIO),
+      ).resolves.toBeUndefined();
+      expect(num.criarAutomatico).toHaveBeenCalled();
+      expect(astro.criarAutomatico).toHaveBeenCalled();
+      expect(error).toHaveBeenCalled();
+    });
+
+    it('erro no cálculo (data inválida): vai para o log e não lança', async () => {
+      await expect(
+        service.preencherNoCadastro({ ...USUARIO, birthDate: 'xx' }),
+      ).resolves.toBeUndefined();
+    });
+  });
+});

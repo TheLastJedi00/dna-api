@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { User } from './entities/user.entity';
 import { AccessStatus, AuthService } from '../auth/auth.service';
 import { Roles } from '../enums/role.enum';
 import { applyListQuery, assertDirection } from '../common/list-query';
+import { PreenchimentoService } from '../mapa-natal/preenchimento.service';
 
 /**
  * Usuário como sai na resposta: os dados do documento + o nome de quem o
@@ -37,9 +39,12 @@ export type UserDetailView = Omit<UserView, 'email'> & {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly repository: UsersRepository,
     private readonly auth: AuthService,
+    private readonly preenchimento: PreenchimentoService,
   ) {}
 
   /**
@@ -66,6 +71,15 @@ export class UsersService {
     } catch (e) {
       await this.auth.removeAccount(id);
       throw e;
+    }
+    // Spec 012: pilares calculados do cadastro, "A revisar". Falha aqui não
+    // desfaz o cadastro: a Analista preenche depois pela ficha.
+    try {
+      await this.preenchimento.preencherNoCadastro(profile);
+    } catch (e) {
+      this.logger.error(
+        `Preenchimento automático do usuário ${id} falhou: ${(e as Error).message}`,
+      );
     }
     return { id };
   }

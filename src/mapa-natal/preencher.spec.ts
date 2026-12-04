@@ -54,4 +54,13 @@ describe('preencherPilares (spec 012)', () => {
       motivo: 'Informe a hora de nascimento.',
     });
   });
+
+  it('sem data: nenhum pilar', () => {
+    const r = preencherPilares(
+      { ...usuario, birthDate: undefined },
+      efemerides,
+    );
+    expect(r.numerology).toEqual({ motivo: 'Informe a data de nascimento.' });
+    expect(r.astrology).toEqual({ motivo: 'Informe a data de nascimento.' });
+  });
 });

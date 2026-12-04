@@ -19,8 +19,8 @@ export type Pilar = (typeof PILARES)[number];
 
 export interface UsuarioDoMapa {
   id: string;
-  fullName: string;
-  birthDate: string;
+  fullName?: string;
+  birthDate?: string;
   birthTime?: string;
   birthPlace?: string;
   birthPlaceIbge?: number;
@@ -43,10 +43,18 @@ export function preencherPilares(
   efemerides: Efemerides,
   hoje = hojeEmBrasilia(),
 ): PilaresCalculados {
+  if (!usuario.birthDate) {
+    const motivo = 'Informe a data de nascimento.';
+    return {
+      'human-design': { motivo },
+      numerology: { motivo },
+      astrology: { motivo },
+    };
+  }
   const numerology = {
     dto: calcularNumerologia(
       usuario.id,
-      usuario.fullName,
+      usuario.fullName ?? '',
       usuario.birthDate,
       hoje,
     ),
