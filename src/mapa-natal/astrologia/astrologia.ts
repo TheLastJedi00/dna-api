@@ -34,7 +34,10 @@ const ELEMENTO_DO_SIGNO: Record<Signo, 'fogo' | 'terra' | 'ar' | 'agua'> = {
   Peixes: 'agua',
 };
 
-/** O que entra na contagem dos elementos (calibração: decisão pendente). */
+/**
+ * O que entra na contagem dos elementos. Por padrão nada: os elementos saem
+ * zerados e a Analista preenche na revisão (calibração da 4.7, sem regra única).
+ */
 export type PontoDosElementos =
   | 'planetas'
   | 'nodo_norte'
@@ -86,7 +89,7 @@ export function calcularAstrologia(
   efemerides: Efemerides,
   opcoes: OpcoesDaAstrologia = {},
 ): CreateAstrologyDto {
-  const { elementos = ['planetas'], nodoNasCasas = true } = opcoes;
+  const { elementos = [], nodoNasCasas = true } = opcoes;
   const p = efemerides.posicoes(instante);
   const { cuspides, ascendente, meioDoCeu } = efemerides.casas(instante, local);
   const corpos = nodoNasCasas ? [...PLANETAS, NODO] : PLANETAS;

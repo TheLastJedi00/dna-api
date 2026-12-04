@@ -66,8 +66,16 @@ describe('calcularAstrologia (DTO da spec 011)', () => {
     });
   });
 
-  it('elementos: os 10 planetas (spec)', () => {
-    expect(dto.elementos).toEqual({ fogo: 4, terra: 2, ar: 4, agua: 0 });
+  it('elementos saem zerados: a Analista preenche na revisão (4.7)', () => {
+    expect(dto.elementos).toEqual({ fogo: 0, terra: 0, ar: 0, agua: 0 });
+  });
+
+  it('elementos dos 10 planetas, quando pedido', () => {
+    expect(
+      calcularAstrologia('user-1', INSTANTE, BELEM, efemerides, {
+        elementos: ['planetas'],
+      }).elementos,
+    ).toEqual({ fogo: 4, terra: 2, ar: 4, agua: 0 });
   });
 
   it('elementos com Ascendente, MC e Nodo Norte (como no registro do dev: 5/2/5/2 menos Quíron)', () => {
