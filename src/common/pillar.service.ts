@@ -65,9 +65,31 @@ export abstract class PillarService<
     return !!(await this.repository.findByUserId(userId));
   }
 
-  async update(id: string, dto: TUpdateDto): Promise<void> {
+  /** Salvar o pilar é revisá-lo (spec 012, decisão 2). */
+  async update(id: string, dto: TUpdateDto, revisorId: string): Promise<void> {
     await this.findOne(id);
-    return this.repository.update(id, dto as Partial<TEntity>);
+    return this.repository.update(id, {
+      ...(dto as Partial<TEntity>),
+      ...this.revisado(revisorId),
+    });
+  }
+
+  /** "Confirmar sem alterar" (spec 012, Estratégia 6). */
+  async confirmar(id: string, revisorId: string): Promise<void> {
+    await this.findOne(id);
+    return this.repository.update(
+      id,
+      this.revisado(revisorId) as Partial<TEntity>,
+    );
+  }
+
+  private revisado(revisorId: string): CamposDeRevisao {
+    return {
+      revisao: 'revisado',
+      revisadoPor: revisorId,
+      revisadoEm: new Date().toISOString(),
+      nascimentoAlterado: false,
+    };
   }
 
   async remove(id: string): Promise<void> {

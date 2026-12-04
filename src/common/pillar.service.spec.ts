@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { HumanDesign } from '../human-design/entities/human-design.model';
 import { HumanDesignService } from '../human-design/human-design.service';
 
@@ -40,5 +41,41 @@ describe('PillarService — revisão (spec 012)', () => {
     await service.create({ userId: 'u1' } as never);
     const [[gravado]] = repo.create.mock.calls as [[HumanDesign]];
     expect(gravado).toMatchObject({ origem: 'manual' });
+  });
+
+  describe('revisão: salvar e confirmar gravam quem e quando', () => {
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-04T15:00:00Z'));
+      repo.findById.mockResolvedValue(new HumanDesign({ id: 'hd-1' }));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    const REVISADO = {
+      revisao: 'revisado',
+      revisadoPor: 'analista-1',
+      revisadoEm: '2026-12-04T15:00:00.000Z',
+      nascimentoAlterado: false,
+    };
+
+    it('PATCH grava os dados e a revisão', async () => {
+      await service.update('hd-1', { perfil: '2/4' }, 'analista-1');
+      expect(repo.update).toHaveBeenCalledWith('hd-1', {
+        perfil: '2/4',
+        ...REVISADO,
+      });
+    });
+
+    it('confirmar sem alterar grava só a revisão', async () => {
+      await service.confirmar('hd-1', 'analista-1');
+      expect(repo.update).toHaveBeenCalledWith('hd-1', REVISADO);
+    });
+
+    it('confirmar pilar inexistente: 404', async () => {
+      repo.findById.mockResolvedValue(null);
+      await expect(service.confirmar('x', 'analista-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(repo.update).not.toHaveBeenCalled();
+    });
   });
 });
