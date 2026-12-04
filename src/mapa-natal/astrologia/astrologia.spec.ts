@@ -35,7 +35,9 @@ describe('listarPlanetas', () => {
 describe('calcularAstrologia (DTO da spec 011)', () => {
   const dto = calcularAstrologia('user-1', INSTANTE, BELEM, efemerides);
 
-  it('mapa real do dev: tríade, casas e cúspides iguais ao registro', () => {
+  // O registro do dev omite Quíron, que está em outro signo na casa 10; a
+  // Analista ora lista, ora não (decisão 13) e apaga na revisão.
+  it('mapa real do dev: tríade, casas e cúspides iguais ao registro, mais Quíron', () => {
     expect(dto.triadeAstrologica).toEqual({
       sol: {
         signo: 'Leão',
@@ -52,7 +54,7 @@ describe('calcularAstrologia (DTO da spec 011)', () => {
     expect(dto.meioDoCeu).toEqual({
       signo: 'Escorpião',
       casaAstrologica: 10,
-      planetas: 'Plutão em Sagitário',
+      planetas: 'Plutão e Quíron em Sagitário',
     });
     expect(dto.dinheiro).toEqual({
       signo: 'Peixes',
@@ -66,8 +68,27 @@ describe('calcularAstrologia (DTO da spec 011)', () => {
     });
   });
 
-  it('elementos saem zerados: a Analista preenche na revisão (4.7)', () => {
-    expect(dto.elementos).toEqual({ fogo: 0, terra: 0, ar: 0, agua: 0 });
+  it('elementos com os 14 pontos do astro.com: igual ao registro do dev (5/2/5/2)', () => {
+    expect(dto.elementos).toEqual({ fogo: 5, terra: 2, ar: 5, agua: 2 });
+  });
+
+  it('mapa fictício conferido no astro.com (08/05/1990, 06:00, Belém): 1/6/2/5', () => {
+    expect(
+      calcularAstrologia(
+        'user-1',
+        new Date('1990-05-08T09:00:00Z'),
+        { latitude: -1.4559, longitude: -48.5044 },
+        efemerides,
+      ).elementos,
+    ).toEqual({ fogo: 1, terra: 6, ar: 2, agua: 5 });
+  });
+
+  it('sem pontos pedidos, elementos zerados', () => {
+    expect(
+      calcularAstrologia('user-1', INSTANTE, BELEM, efemerides, {
+        elementos: [],
+      }).elementos,
+    ).toEqual({ fogo: 0, terra: 0, ar: 0, agua: 0 });
   });
 
   it('elementos dos 10 planetas, quando pedido', () => {
@@ -78,7 +99,7 @@ describe('calcularAstrologia (DTO da spec 011)', () => {
     ).toEqual({ fogo: 4, terra: 2, ar: 4, agua: 0 });
   });
 
-  it('elementos com Ascendente, MC e Nodo Norte (como no registro do dev: 5/2/5/2 menos Quíron)', () => {
+  it('elementos com Ascendente, MC e Nodo Norte, sem Quíron', () => {
     expect(
       calcularAstrologia('user-1', INSTANTE, BELEM, efemerides, {
         elementos: ['planetas', 'nodo_norte', 'ascendente', 'meio_do_ceu'],
@@ -92,6 +113,28 @@ describe('calcularAstrologia (DTO da spec 011)', () => {
         nodoNasCasas: false,
       }).triadeAstrologica.sol.planetas,
     ).toBe('Mercúrio e Marte');
+  });
+
+  it('sem Quíron nos planetas da casa, quando pedido', () => {
+    expect(
+      calcularAstrologia('user-1', INSTANTE, BELEM, efemerides, {
+        quironNasCasas: false,
+      }).meioDoCeu.planetas,
+    ).toBe('Plutão em Sagitário');
+  });
+
+  it('mapa fictício do astro.com: Quíron na casa 3, depois do Nodo e dos planetas', () => {
+    const ficticio = calcularAstrologia(
+      'user-1',
+      new Date('1990-05-08T09:00:00Z'),
+      { latitude: -1.4559, longitude: -48.5044 },
+      efemerides,
+    );
+    expect(ficticio.comunicacao).toEqual({
+      signo: 'Câncer',
+      casaAstrologica: 3,
+      planetas: 'Quíron',
+    });
   });
 
   it('passa na validação do DTO', async () => {

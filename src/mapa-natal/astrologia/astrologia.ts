@@ -1,6 +1,7 @@
 import { CreateAstrologyDto } from '../../astrology/dto/create-astrology.dto';
 import { Coordenadas, Efemerides, Posicoes } from '../efemerides';
 import { casaDe, signoDe } from '../roda';
+import { longitudeDeQuiron } from './quiron';
 
 type Signo = ReturnType<typeof signoDe>;
 
@@ -34,20 +35,32 @@ const ELEMENTO_DO_SIGNO: Record<Signo, 'fogo' | 'terra' | 'ar' | 'agua'> = {
   Peixes: 'agua',
 };
 
-/**
- * O que entra na contagem dos elementos. Por padrão nada: os elementos saem
- * zerados e a Analista preenche na revisão (calibração da 4.7, sem regra única).
- */
+/** O que pode entrar na contagem dos elementos. */
 export type PontoDosElementos =
   | 'planetas'
   | 'nodo_norte'
+  | 'quiron'
   | 'ascendente'
   | 'meio_do_ceu';
+
+/**
+ * Os pontos da tabela de elementos do astro.com, o software da Analista
+ * (decisão 12): 10 planetas, Nodo verdadeiro, Quíron, Ascendente e MC.
+ */
+export const PONTOS_DO_ASTRO_COM: PontoDosElementos[] = [
+  'planetas',
+  'nodo_norte',
+  'quiron',
+  'ascendente',
+  'meio_do_ceu',
+];
 
 export interface OpcoesDaAstrologia {
   elementos?: PontoDosElementos[];
   /** Nodo Norte aparece nos planetas da casa (registro do dev: sim). */
   nodoNasCasas?: boolean;
+  /** Quíron aparece nos planetas da casa (a Analista usa: sim). */
+  quironNasCasas?: boolean;
 }
 
 const juntar = (nomes: string[]) =>
@@ -89,10 +102,25 @@ export function calcularAstrologia(
   efemerides: Efemerides,
   opcoes: OpcoesDaAstrologia = {},
 ): CreateAstrologyDto {
-  const { elementos = [], nodoNasCasas = true } = opcoes;
+  const {
+    elementos = PONTOS_DO_ASTRO_COM,
+    nodoNasCasas = true,
+    quironNasCasas = true,
+  } = opcoes;
   const p = efemerides.posicoes(instante);
   const { cuspides, ascendente, meioDoCeu } = efemerides.casas(instante, local);
-  const corpos = nodoNasCasas ? [...PLANETAS, NODO] : PLANETAS;
+  const quiron = longitudeDeQuiron(instante);
+  // Na ordem do astro.com: planetas, Nodo e Quíron.
+  const corpos: { chave: string; nome: string; longitude: number }[] = [
+    ...(nodoNasCasas ? [...PLANETAS, NODO] : PLANETAS).map(([c, nome]) => ({
+      chave: c,
+      nome,
+      longitude: p[c],
+    })),
+    ...(quironNasCasas && quiron !== null
+      ? [{ chave: 'quiron', nome: 'Quíron', longitude: quiron }]
+      : []),
+  ];
   const casaDoCorpo = (corpo: keyof Posicoes) => casaDe(p[corpo], cuspides);
 
   const ponto = (signo: Signo, casa: number, excluir?: keyof Posicoes) => ({
@@ -101,14 +129,18 @@ export function calcularAstrologia(
     planetas: listarPlanetas(
       signo,
       corpos
-        .filter(([corpo]) => corpo !== excluir && casaDoCorpo(corpo) === casa)
-        .map(([corpo, nome]) => ({ nome, signo: signoDe(p[corpo]) })),
+        .filter(
+          ({ chave, longitude }) =>
+            chave !== excluir && casaDe(longitude, cuspides) === casa,
+        )
+        .map(({ nome, longitude }) => ({ nome, signo: signoDe(longitude) })),
     ),
   });
 
   const longitudesDosElementos: number[] = [
     ...(elementos.includes('planetas') ? PLANETAS.map(([c]) => p[c]) : []),
     ...(elementos.includes('nodo_norte') ? [p.nodo_norte] : []),
+    ...(elementos.includes('quiron') && quiron !== null ? [quiron] : []),
     ...(elementos.includes('ascendente') ? [ascendente] : []),
     ...(elementos.includes('meio_do_ceu') ? [meioDoCeu] : []),
   ];

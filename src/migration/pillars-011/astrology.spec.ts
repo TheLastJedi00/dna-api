@@ -53,7 +53,7 @@ describe('migrarAstrologia', () => {
     const r = migrarAstrologia(
       doc({
         meioDoCeu: ponto('Ofiúco', 13),
-        elementos: { fogo: 2, terra: 11, ar: 2, agua: 5 },
+        elementos: { fogo: 2, terra: 15, ar: 2, agua: 5 },
       }),
     );
     expect(r.mudancas).toEqual({});

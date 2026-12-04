@@ -16,5 +16,8 @@ export const SIGNOS = [
 
 export const CASAS = [1, 12] as const;
 
-/** Quantos planetas o mapa tem em cada elemento (decisão 8). */
-export const PLANETAS_POR_ELEMENTO = [0, 10] as const;
+/**
+ * Quantos pontos o mapa tem em cada elemento: os 14 da tabela do astro.com
+ * (10 planetas, Nodo, Quíron, Ascendente e MC; spec 012, decisão 12).
+ */
+export const PLANETAS_POR_ELEMENTO = [0, 14] as const;

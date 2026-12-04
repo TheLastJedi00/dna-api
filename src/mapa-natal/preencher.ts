@@ -9,7 +9,7 @@ import { calcularNumerologia } from './numerologia/numerologia';
 import { hojeEmBrasilia } from './numerologia/extras';
 
 /** Versão das regras de cálculo; mudar quando uma regra mudar. */
-export const VERSAO_DAS_REGRAS = 'regras-012@1';
+export const VERSAO_DAS_REGRAS = 'regras-012@2';
 
 export const MENSAGEM_SEM_CIDADE =
   'Escolha a cidade de nascimento na lista para preencher automaticamente.';

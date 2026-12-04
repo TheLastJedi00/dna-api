@@ -75,12 +75,18 @@ describe('Astrologia — validação (spec 011)', () => {
     ).toBe(true);
   });
 
-  it.each([-1, 11, 1.5])('recusa elemento %j', async (valor) => {
+  it.each([-1, 15, 1.5])('recusa elemento %j', async (valor) => {
     const body = payload();
     body.elementos.agua = valor;
     expect(
       hasError(await errorsOf(CreateAstrologyDto, body), 'elementos.agua'),
     ).toBe(true);
+  });
+
+  it('aceita até 14 num elemento (os 14 pontos do astro.com)', async () => {
+    const body = payload();
+    body.elementos = { fogo: 0, terra: 14, ar: 0, agua: 0 };
+    expect(await errorsOf(CreateAstrologyDto, body)).toEqual([]);
   });
 
   it('aceita planetas ausentes (opcional)', async () => {
