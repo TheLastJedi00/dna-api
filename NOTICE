@@ -23,3 +23,17 @@ Este projeto inclui dados e material de terceiros:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+- Nomes das 192 cruzes de encarnação do Desenho Humano (traduzidos)
+  Fonte: https://github.com/gbevin/GatesOfHumanity (crosses.tsv)
+  Licença Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+  Arquivo: src/human-design/human-design.constants.ts (CRUZES).
+  Modificação: nomes traduzidos para o português por este projeto.
+
+- Nomes dos 36 canais do Desenho Humano (traduzidos)
+  Fonte: https://github.com/adamblvck/free-human-design
+  Copyright (c) 2026 Adam Blvck / Blvck Studios. Licença MIT.
+  Arquivo: src/human-design/human-design.constants.ts (CANAIS).
+
+- Efemérides: free-human-design (MIT), dependência npm, com astronomia (MIT),
+  luxon (MIT), @vvo/tzdb (MIT) e city-timezones (MIT).
