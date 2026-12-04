@@ -78,3 +78,34 @@ export function municipiosDaUf(uf: string): Municipio[] {
 export function municipioPorIbge(ibge: number): Municipio | null {
   return POR_IBGE.get(ibge) ?? null;
 }
+
+/** Sem acento, sem caixa e com espaços simples, para comparar nomes. */
+export function normalizarNome(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const POR_NOME_UF = new Map(
+  TODOS.map((m) => [`${normalizarNome(m.nome)}|${m.uf}`, m]),
+);
+
+/**
+ * Procura o município de um `birthPlace` em texto livre ("Cidade-UF", também
+ * "Cidade/UF", "Cidade, UF", "Cidade - UF"), sem acento e sem caixa. A UF é a
+ * sigla no fim do texto; o nome pode ter hífen ("Embu-Guaçu-SP"). Sem
+ * correspondência exata devolve `null`: o cadastro precisa escolher a cidade.
+ */
+export function municipioPorTexto(texto: string): Municipio | null {
+  const casamento = /^(.+?)\s*[-/,]\s*([A-Za-z]{2})$/.exec(
+    (texto ?? '').trim(),
+  );
+  if (!casamento) {
+    return null;
+  }
+  const [, nome, uf] = casamento;
+  return POR_NOME_UF.get(`${normalizarNome(nome)}|${uf.toUpperCase()}`) ?? null;
+}

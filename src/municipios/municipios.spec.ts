@@ -1,4 +1,9 @@
-import { municipioPorIbge, municipiosDaUf, UFS } from './municipios';
+import {
+  municipioPorIbge,
+  municipioPorTexto,
+  municipiosDaUf,
+  UFS,
+} from './municipios';
 
 describe('municipios', () => {
   it('tem os 5.571 municípios nas 27 UFs', () => {
@@ -48,5 +53,31 @@ describe('municipios', () => {
     [1400100, 'America/Boa_Vista'], // Boa Vista
   ])('IBGE %i fica no fuso %s', (ibge, fuso) => {
     expect(municipioPorIbge(ibge)?.fuso).toBe(fuso);
+  });
+});
+
+describe('municipioPorTexto (cadastros antigos, "Cidade-UF")', () => {
+  it.each([
+    ['Belém-PA', 1501402],
+    ['belem-pa', 1501402],
+    ['BELÉM - PA', 1501402],
+    ['Belém/PA', 1501402],
+    ['Belém, PA', 1501402],
+    ['  Belém-PA  ', 1501402],
+    ['Embu-Guaçu-SP', 3515103],
+    ['Sao Paulo-SP', 3550308],
+  ])('%p → IBGE %i', (texto, ibge) => {
+    expect(municipioPorTexto(texto)?.ibge).toBe(ibge);
+  });
+
+  it.each([
+    [undefined],
+    [''],
+    ['Belém'],
+    ['Cidade Inventada-PA'],
+    ['Belém-XX'],
+    ['Belém-SP'],
+  ])('%p → null', (texto) => {
+    expect(municipioPorTexto(texto as string)).toBeNull();
   });
 });
