@@ -59,6 +59,8 @@ export interface OpcoesDaAstrologia {
   elementos?: PontoDosElementos[];
   /** Nodo Norte aparece nos planetas da casa (registro do dev: sim). */
   nodoNasCasas?: boolean;
+  /** Quíron aparece nos planetas da casa (a Analista usa: sim). */
+  quironNasCasas?: boolean;
 }
 
 const juntar = (nomes: string[]) =>
@@ -100,10 +102,25 @@ export function calcularAstrologia(
   efemerides: Efemerides,
   opcoes: OpcoesDaAstrologia = {},
 ): CreateAstrologyDto {
-  const { elementos = PONTOS_DO_ASTRO_COM, nodoNasCasas = true } = opcoes;
+  const {
+    elementos = PONTOS_DO_ASTRO_COM,
+    nodoNasCasas = true,
+    quironNasCasas = true,
+  } = opcoes;
   const p = efemerides.posicoes(instante);
   const { cuspides, ascendente, meioDoCeu } = efemerides.casas(instante, local);
-  const corpos = nodoNasCasas ? [...PLANETAS, NODO] : PLANETAS;
+  const quiron = longitudeDeQuiron(instante);
+  // Na ordem do astro.com: planetas, Nodo e Quíron.
+  const corpos: { chave: string; nome: string; longitude: number }[] = [
+    ...(nodoNasCasas ? [...PLANETAS, NODO] : PLANETAS).map(([c, nome]) => ({
+      chave: c,
+      nome,
+      longitude: p[c],
+    })),
+    ...(quironNasCasas && quiron !== null
+      ? [{ chave: 'quiron', nome: 'Quíron', longitude: quiron }]
+      : []),
+  ];
   const casaDoCorpo = (corpo: keyof Posicoes) => casaDe(p[corpo], cuspides);
 
   const ponto = (signo: Signo, casa: number, excluir?: keyof Posicoes) => ({
@@ -112,12 +129,14 @@ export function calcularAstrologia(
     planetas: listarPlanetas(
       signo,
       corpos
-        .filter(([corpo]) => corpo !== excluir && casaDoCorpo(corpo) === casa)
-        .map(([corpo, nome]) => ({ nome, signo: signoDe(p[corpo]) })),
+        .filter(
+          ({ chave, longitude }) =>
+            chave !== excluir && casaDe(longitude, cuspides) === casa,
+        )
+        .map(({ nome, longitude }) => ({ nome, signo: signoDe(longitude) })),
     ),
   });
 
-  const quiron = longitudeDeQuiron(instante);
   const longitudesDosElementos: number[] = [
     ...(elementos.includes('planetas') ? PLANETAS.map(([c]) => p[c]) : []),
     ...(elementos.includes('nodo_norte') ? [p.nodo_norte] : []),
