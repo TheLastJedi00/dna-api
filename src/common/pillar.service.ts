@@ -36,6 +36,25 @@ export abstract class PillarService<
     await this.repository.create(obj);
   }
 
+  /** Novo cálculo de um pilar ainda "A revisar": troca o conteúdo, mesmo id. */
+  async recalcular(
+    id: string,
+    dto: TCreateDto,
+    calculadoCom: string,
+  ): Promise<void> {
+    await this.repository.update(id, {
+      ...(dto as Partial<TEntity>),
+      calculadoCom,
+    });
+  }
+
+  /** Pilar revisado ou manual cujos dados de nascimento mudaram depois. */
+  async marcarNascimentoAlterado(id: string): Promise<void> {
+    await this.repository.update(id, {
+      nascimentoAlterado: true,
+    } as Partial<TEntity>);
+  }
+
   /** Pilar do usuário, ou `null` (sem 404). */
   async findByUser(userId: string): Promise<TEntity | null> {
     return this.repository.findByUserId(userId);

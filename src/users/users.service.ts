@@ -13,7 +13,18 @@ import { User } from './entities/user.entity';
 import { AccessStatus, AuthService } from '../auth/auth.service';
 import { Roles } from '../enums/role.enum';
 import { applyListQuery, assertDirection } from '../common/list-query';
-import { PreenchimentoService } from '../mapa-natal/preenchimento.service';
+import {
+  CampoDoMapa,
+  PreenchimentoService,
+} from '../mapa-natal/preenchimento.service';
+
+const CAMPOS_DO_MAPA: CampoDoMapa[] = [
+  'fullName',
+  'birthDate',
+  'birthTime',
+  'birthPlace',
+  'birthPlaceIbge',
+];
 
 /**
  * Usuário como sai na resposta: os dados do documento + o nome de quem o
@@ -273,8 +284,21 @@ export class UsersService {
     requester?: { id: string; roles: string[] },
   ) {
     const user = await this.loadManageable(id, requester);
+    const antes = CAMPOS_DO_MAPA.map((campo) => user[campo]);
     user.applyUpdate(data);
-    return await this.repository.update(id, user);
+    const atualizado = await this.repository.update(id, user);
+    // Spec 012: pilares dependem desses campos; recalcula o que for preciso.
+    const alterados = CAMPOS_DO_MAPA.filter((c, i) => user[c] !== antes[i]);
+    if (alterados.length > 0) {
+      try {
+        await this.preenchimento.recalcular(user, alterados);
+      } catch (e) {
+        this.logger.error(
+          `Recálculo dos pilares do usuário ${id} falhou: ${(e as Error).message}`,
+        );
+      }
+    }
+    return atualizado;
   }
 
   /** Carrega o usuário garantindo existência (404) e posse do requisitante (403). */

@@ -462,6 +462,49 @@ describe('UsersService — CRUD de usuários', () => {
         service.update('x', { fullName: 'y' }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
+
+    it('recalcula os pilares com os campos do mapa que mudaram, depois de gravar (spec 012)', async () => {
+      const u = makeUser('Ana');
+      repo.findById.mockResolvedValue(u);
+      await service.update('Ana', {
+        fullName: 'Ana',
+        birthTime: '10:30',
+        businessArea: 'Moda',
+      });
+      expect(preenchimento.recalcular).toHaveBeenCalledWith(u, ['birthTime']);
+      expect(repo.update.mock.invocationCallOrder[0]).toBeLessThan(
+        preenchimento.recalcular.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('nenhum campo do mapa mudou: não recalcula', async () => {
+      const u = makeUser('Ana');
+      repo.findById.mockResolvedValue(u);
+      await service.update('Ana', { businessArea: 'Moda' });
+      expect(preenchimento.recalcular).not.toHaveBeenCalled();
+    });
+
+    it('cidade trocada pela lista: local e código mudam', async () => {
+      const u = makeUser('Ana');
+      repo.findById.mockResolvedValue(u);
+      await service.update('Ana', {
+        birthPlace: 'Belém-PA',
+        birthPlaceIbge: 1501402,
+      });
+      expect(preenchimento.recalcular).toHaveBeenCalledWith(u, [
+        'birthPlace',
+        'birthPlaceIbge',
+      ]);
+    });
+
+    it('falha no recálculo não desfaz a edição', async () => {
+      const u = makeUser('Ana');
+      repo.findById.mockResolvedValue(u);
+      preenchimento.recalcular.mockRejectedValue(new Error('x'));
+      await expect(
+        service.update('Ana', { birthDate: '1990-05-08' }),
+      ).resolves.toBe(u);
+    });
   });
 
   describe('status do acesso no detalhe (spec 010)', () => {

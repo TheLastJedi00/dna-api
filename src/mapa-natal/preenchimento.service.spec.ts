@@ -116,4 +116,68 @@ describe('PreenchimentoService', () => {
       await expect(r).rejects.toThrow(MENSAGEM_SEM_CIDADE);
     });
   });
+
+  describe('recalcular (dados de nascimento alterados)', () => {
+    const aRevisar = { id: 'p', revisao: 'a_revisar' };
+    const revisado = { id: 'p', revisao: 'revisado' };
+    const manual = { id: 'p' };
+
+    it('hora mudou: Desenho Humano e Astrologia a revisar são recalculados; Numerologia não muda', async () => {
+      hd.findByUser.mockResolvedValue(aRevisar);
+      astro.findByUser.mockResolvedValue(aRevisar);
+      num.findByUser.mockResolvedValue(aRevisar);
+      await service.recalcular(USUARIO, ['birthTime']);
+      expect(hd.recalcular).toHaveBeenCalledWith(
+        'p',
+        expect.objectContaining({ userId: 'user-1' }),
+        expect.stringContaining('regras-012'),
+      );
+      expect(astro.recalcular).toHaveBeenCalled();
+      expect(num.recalcular).not.toHaveBeenCalled();
+      expect(num.findByUser).not.toHaveBeenCalled();
+    });
+
+    it('data mudou: os três; revisado e manual ganham a marca e não mudam', async () => {
+      hd.findByUser.mockResolvedValue(revisado);
+      num.findByUser.mockResolvedValue(manual);
+      astro.findByUser.mockResolvedValue(aRevisar);
+      await service.recalcular(USUARIO, ['birthDate']);
+      expect(hd.recalcular).not.toHaveBeenCalled();
+      expect(hd.marcarNascimentoAlterado).toHaveBeenCalledWith('p');
+      expect(num.marcarNascimentoAlterado).toHaveBeenCalledWith('p');
+      expect(astro.recalcular).toHaveBeenCalled();
+      expect(astro.marcarNascimentoAlterado).not.toHaveBeenCalled();
+    });
+
+    it('nome mudou: só a Numerologia', async () => {
+      num.findByUser.mockResolvedValue(aRevisar);
+      await service.recalcular(USUARIO, ['fullName']);
+      expect(num.recalcular).toHaveBeenCalled();
+      expect(hd.findByUser).not.toHaveBeenCalled();
+      expect(astro.findByUser).not.toHaveBeenCalled();
+    });
+
+    it('pilar inexistente não é criado', async () => {
+      await service.recalcular(USUARIO, ['birthDate']);
+      expect(hd.criarAutomatico).not.toHaveBeenCalled();
+      expect(hd.recalcular).not.toHaveBeenCalled();
+    });
+
+    it('a revisar sem como calcular (cidade nova fora da lista): marca, não apaga', async () => {
+      hd.findByUser.mockResolvedValue(aRevisar);
+      await service.recalcular({ ...USUARIO, birthPlace: 'Atlântida' }, [
+        'birthPlace',
+      ]);
+      expect(hd.recalcular).not.toHaveBeenCalled();
+      expect(hd.marcarNascimentoAlterado).toHaveBeenCalledWith('p');
+    });
+
+    it('falha não lança (vai para o log)', async () => {
+      hd.findByUser.mockRejectedValue(new Error('firestore fora'));
+      await expect(
+        service.recalcular(USUARIO, ['birthTime']),
+      ).resolves.toBeUndefined();
+      expect(error).toHaveBeenCalled();
+    });
+  });
 });

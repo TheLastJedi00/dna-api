@@ -8,6 +8,7 @@ import {
 import { AstrologyService } from '../astrology/astrology.service';
 import { HumanDesignService } from '../human-design/human-design.service';
 import { NumerologyService } from '../numerology/numerology.service';
+import { estaARevisar } from '../common/revisao';
 import type { Efemerides } from './efemerides';
 import {
   Pilar,
@@ -22,8 +23,25 @@ export const EFEMERIDES = Symbol('EFEMERIDES');
 /** O que os três serviços de pilar têm em comum para o preenchimento. */
 type ServicoDePilar = Pick<
   HumanDesignService,
-  'criarAutomatico' | 'findByUser'
+  'criarAutomatico' | 'findByUser' | 'recalcular' | 'marcarNascimentoAlterado'
 >;
+
+/** Campos do cadastro que entram no cálculo. */
+export type CampoDoMapa =
+  | 'fullName'
+  | 'birthDate'
+  | 'birthTime'
+  | 'birthPlace'
+  | 'birthPlaceIbge';
+
+/** Pilares que dependem de cada campo do cadastro. */
+const PILARES_DO_CAMPO: Record<CampoDoMapa, Pilar[]> = {
+  fullName: ['numerology'],
+  birthDate: ['human-design', 'numerology', 'astrology'],
+  birthTime: ['human-design', 'astrology'],
+  birthPlace: ['human-design', 'astrology'],
+  birthPlaceIbge: ['human-design', 'astrology'],
+};
 
 /**
  * Grava os pilares calculados do cadastro (spec 012, Estratégias 5 e 7).
@@ -99,5 +117,43 @@ export class PreenchimentoService {
       throw new UnprocessableEntityException(calculo.motivo);
     }
     await servico.criarAutomatico(calculo.dto as never, calculo.calculadoCom);
+  }
+
+  /**
+   * Cadastro alterado (decisões de especificação): pilar "A revisar" é
+   * recalculado; revisado ou manual não muda e ganha a marca
+   * `nascimentoAlterado` para a ficha. Pilar inexistente continua vazio.
+   * Falhas vão para o log: a edição do cadastro não é desfeita.
+   */
+  async recalcular(
+    usuario: UsuarioDoMapa,
+    alterados: CampoDoMapa[],
+  ): Promise<void> {
+    const pilares = PILARES.filter((p) =>
+      alterados.some((campo) => PILARES_DO_CAMPO[campo].includes(p)),
+    );
+    if (pilares.length === 0) return;
+    try {
+      const calculados = this.calcular(usuario);
+      for (const pilar of pilares) {
+        const servico = this.servico(pilar);
+        const atual = await servico.findByUser(usuario.id);
+        if (!atual) continue;
+        const calculo = calculados[pilar];
+        if (estaARevisar(atual) && 'dto' in calculo) {
+          await servico.recalcular(
+            atual.id,
+            calculo.dto as never,
+            calculo.calculadoCom,
+          );
+        } else {
+          await servico.marcarNascimentoAlterado(atual.id);
+        }
+      }
+    } catch (e) {
+      this.logger.error(
+        `Recálculo dos pilares do usuário ${usuario.id} falhou: ${(e as Error).message}`,
+      );
+    }
   }
 }

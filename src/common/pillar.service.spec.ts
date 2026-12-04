@@ -78,4 +78,19 @@ describe('PillarService — revisão (spec 012)', () => {
       expect(repo.update).not.toHaveBeenCalled();
     });
   });
+
+  it('recalcular troca o conteúdo e a versão, mantendo o id', async () => {
+    await service.recalcular('hd-1', { perfil: '2/5' } as never, 'v2');
+    expect(repo.update).toHaveBeenCalledWith('hd-1', {
+      perfil: '2/5',
+      calculadoCom: 'v2',
+    });
+  });
+
+  it('marcarNascimentoAlterado só liga a marca', async () => {
+    await service.marcarNascimentoAlterado('hd-1');
+    expect(repo.update).toHaveBeenCalledWith('hd-1', {
+      nascimentoAlterado: true,
+    });
+  });
 });
