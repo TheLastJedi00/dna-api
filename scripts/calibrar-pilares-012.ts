@@ -3,9 +3,10 @@
  * preenchido à mão, calcula o pilar e compara campo a campo. SÓ LEITURA.
  *
  * Uso (a partir de api/):
- *   npx ts-node scripts/calibrar-pilares-012.ts [--key <service-account.json>]
+ *   npx ts-node scripts/calibrar-pilares-012.ts --key <service-account.json>
+ *   npx ts-node scripts/calibrar-pilares-012.ts --projeto <id>   # credenciais padrão do Google
  *
- * Sem --key, usa FIREBASE_SERVICE_ACCOUNT_JSON (base64), como a API.
+ * Sem --key nem --projeto, usa FIREBASE_SERVICE_ACCOUNT_JSON (base64), como a API.
  * O relatório sai em scripts/calibracao-012-<projeto>-<data>.md (ignorado pelo
  * git: tem dados reais). No terminal só aparecem as contagens.
  */
@@ -34,7 +35,16 @@ interface Usuario {
   birthPlaceIbge?: number;
 }
 
-function initFirebase(keyPath?: string) {
+function initFirebase(keyPath?: string, projetoAdc?: string) {
+  if (projetoAdc) {
+    // Credenciais padrão do Google (ex.: login do gcloud ou da CLI do Firebase
+    // apontado em GOOGLE_APPLICATION_CREDENTIALS): nenhuma chave no disco.
+    const app = admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+      projectId: projetoAdc,
+    });
+    return { db: admin.firestore(app), projeto: projetoAdc };
+  }
   const json = keyPath
     ? readFileSync(keyPath, 'utf-8')
     : Buffer.from(
@@ -43,7 +53,7 @@ function initFirebase(keyPath?: string) {
       ).toString('utf-8');
   if (!json) {
     throw new Error(
-      'Informe --key <arquivo> ou FIREBASE_SERVICE_ACCOUNT_JSON.',
+      'Informe --key <arquivo>, --projeto <id> ou FIREBASE_SERVICE_ACCOUNT_JSON.',
     );
   }
   const conta = JSON.parse(json) as admin.ServiceAccount & {
@@ -96,10 +106,11 @@ const mostrar = (valor: unknown) => JSON.stringify(valor) ?? '—';
 
 async function main() {
   const argv = process.argv.slice(2);
-  const keyIndex = argv.indexOf('--key');
-  const { db, projeto } = initFirebase(
-    keyIndex >= 0 ? argv[keyIndex + 1] : undefined,
-  );
+  const valor = (opcao: string) => {
+    const i = argv.indexOf(opcao);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const { db, projeto } = initFirebase(valor('--key'), valor('--projeto'));
   const efemerides = new EfemeridesFreeHumanDesign();
 
   const linhas: string[] = [
