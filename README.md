@@ -244,6 +244,46 @@ npx ts-node scripts/migrate-pillars-011.ts --apply --key <service-account.json> 
   corrigir pelo formulário.
 - Sem `--key`, usa `FIREBASE_SERVICE_ACCOUNT_JSON`, como a API.
 
+## Preenchimento automático dos pilares (spec 012)
+
+O módulo `src/mapa-natal` calcula os três pilares a partir do cadastro (nome,
+data, hora e cidade de nascimento):
+
+- **Numerologia** (`numerologia/`): Cabalística, com as regras de acento,
+  números mestres e números favoráveis da Analista.
+- **Desenho Humano** (`desenho-humano/`) e **Astrologia** (`astrologia/`):
+  posições pela biblioteca [`free-human-design`](https://github.com/adamblvck/free-human-design)
+  (MIT, backend `astronomia`), atrás da interface `Efemerides`. Casas Placidus.
+- **Cidade e fuso** (`src/municipios`): 5.571 municípios do IBGE com coordenadas
+  e fuso IANA; horário de verão histórico pelo ICU do Node. O cadastro guarda
+  `birthPlaceIbge` quando a cidade vem da lista.
+- Atribuições de terceiros (municípios, cruzes, canais, efemérides) no `NOTICE`.
+
+**Fluxo.** Ao criar o usuário, a API grava os três pilares com
+`origem: 'automatico'` e `revisao: 'a_revisar'` (falha só vai para o log, o
+cadastro continua). Elementos da Astrologia saem zerados: a Analista preenche.
+Enquanto o pilar está "A revisar", a geração por IA responde **409**
+("Confirme os dados do pilar antes de gerar a análise"). Salvar (`PATCH`) ou
+confirmar grava `revisado`, `revisadoPor` e `revisadoEm`. Se nome, data, hora ou
+cidade mudarem, o pilar ainda a revisar é recalculado; o revisado (ou feito à
+mão) não muda e ganha `nascimentoAlterado: true` até ser salvo de novo.
+
+Endpoints (mesmas permissões de edição dos pilares, `ADMIN`):
+
+- `POST /:pilar/preencher/:userId` — preenche pilar vazio (`human-design`,
+  `numerology`, `astrology`). **409** se já existe; **422** com a mensagem da
+  cidade quando ela não está na lista.
+- `POST /:pilar/:id/confirmar` — "Confirmar sem alterar".
+- `GET /municipios?uf=PA` — cidades da UF para o campo do cadastro (autenticado).
+
+**Calibração** (só leitura): compara os pilares feitos à mão com o cálculo,
+campo a campo. O relatório sai em `scripts/calibracao-012-<projeto>-<data>.md`
+(fora do git: tem dados reais); no terminal só aparecem as contagens.
+
+```bash
+npx ts-node scripts/calibrar-pilares-012.ts --key <service-account.json>
+```
+
 ## Plano Perfeito
 
 Pilar `perfect-plain` (módulo único `plano-perfeito`) que **reaproveita os dados dos 3
@@ -266,4 +306,6 @@ npm run start:prod    # roda dist/main
 npm test              # testes (jest)
 npx ts-node scripts/migrate-auth-to-firebase.ts --dry-run --key <json>  # migração (spec 010)
 npx ts-node scripts/migrate-pillars-011.ts --key <json>                 # repopulação dos pilares (spec 011)
+npx ts-node scripts/calibrar-pilares-012.ts --key <json>                # calibração do cálculo (spec 012)
+npx eslint <arquivos>                                                    # lint sem --fix (npm run lint corrige arquivos)
 ```
