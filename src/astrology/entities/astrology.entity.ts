@@ -1,3 +1,4 @@
+import { CamposDeRevisao, Origem, Revisao } from '../../common/revisao';
 import { randomUUID } from 'crypto';
 
 export class PontoAstrologico {
@@ -19,9 +20,15 @@ export class TriadeAstrologica {
   lua!: PontoAstrologico;
 }
 
-export class Astrology {
+export class Astrology implements CamposDeRevisao {
   userId!: string;
   id: string = randomUUID();
+  origem?: Origem;
+  revisao?: Revisao;
+  revisadoPor?: string;
+  revisadoEm?: string;
+  calculadoCom?: string;
+  nascimentoAlterado?: boolean;
   triadeAstrologica!: TriadeAstrologica;
   meioDoCeu!: PontoAstrologico;
   dinheiro!: PontoAstrologico;
