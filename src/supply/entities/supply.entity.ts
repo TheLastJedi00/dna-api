@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
 
 export const validHumanDesignModules = [
   'tipo-aurico',
@@ -138,6 +138,30 @@ export class Supply {
     | PerfectPlainModuleType;
   userId!: string;
   topics!: Topic[];
+  /** Spec 013: última edição manual (ISO). Ausente = texto como a IA gerou. */
+  editadoEm?: string;
+  /** Spec 013: id de quem fez a última edição manual. */
+  editadoPor?: string;
+
+  /** Documento do Firestore → entidade, preservando a marca de edição. */
+  static fromDoc(data: {
+    pillar: string;
+    module: string;
+    userId: string;
+    topics: Topic[];
+    editadoEm?: string;
+    editadoPor?: string;
+  }): Supply {
+    const supply = new Supply(
+      data.pillar,
+      data.module,
+      data.userId,
+      data.topics.map((t) => ({ title: t.title, items: [...t.items] })),
+    );
+    supply.editadoEm = data.editadoEm;
+    supply.editadoPor = data.editadoPor;
+    return supply;
+  }
 
   constructor(pillar: string, module: string, userId: string, topics: Topic[]) {
     this.pillar = pillar;
@@ -145,6 +169,28 @@ export class Supply {
     this.userId = userId;
     this.topics = topics;
     this.id = this.generateId();
+  }
+
+  /**
+   * Spec 013: troca **um** tópico (título e itens) e grava a marca de edição
+   * manual. Índice fora da lista → 404; não cria nem apaga tópicos.
+   */
+  editarTopico(
+    indice: number,
+    topico: { title: string; items: string[] },
+    editadoPor: string,
+    editadoEm: string,
+  ): void {
+    if (
+      !Number.isInteger(indice) ||
+      indice < 0 ||
+      indice >= this.topics.length
+    ) {
+      throw new NotFoundException('Tópico não encontrado.');
+    }
+    this.topics[indice] = { title: topico.title, items: [...topico.items] };
+    this.editadoPor = editadoPor;
+    this.editadoEm = editadoEm;
   }
 
   validateModuleByPillar(pillar: string, module) {

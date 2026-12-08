@@ -23,6 +23,23 @@ import { estaARevisar, Revisao } from '../common/revisao';
 
 const SUPPLY_CACHE_TTL = 60 * 60; // 1h
 
+/** Módulos de cada pilar, na ordem em que a análise é gerada e exibida. */
+const MODULOS_POR_PILAR: Record<string, readonly string[]> = {
+  'human-design': validHumanDesignModules,
+  numerology: validNumerologyModules,
+  astrology: validAstrologyModules,
+  'perfect-plain': validPerfectPlainModules,
+};
+
+/** Módulo como sai para a gestão: + nome de quem editou (transiente). */
+export type SupplyGestaoView = Supply & { editadoPorNome: string | null };
+
+/** Quem pede, como sai do token (`@Ownership`). */
+export interface Requester {
+  id: string;
+  roles: string[];
+}
+
 @Injectable()
 export class SupplyService {
   constructor(
@@ -88,6 +105,16 @@ export class SupplyService {
     throw new ConflictException(`Pilar "${pillar}" inválido.`);
   }
 
+  /**
+   * Gera o módulo com a IA **só se ainda não existe**: o existente volta
+   * intacto, inclusive com edições manuais da gestão (spec 013).
+   *
+   * Regra da spec 013 (decisão 2) para uma futura regeração: o id é
+   * determinístico e `create` usa `set()`, então regerar sobrescreveria o
+   * documento inteiro. Um módulo com `editadoEm` só pode ser regerado com um
+   * `confirmarSubstituicao: true` explícito, depois de a tela avisar "Isso
+   * substitui as edições manuais".
+   */
   async createModuleByUserIdAndPillar(
     id: string,
     pillar: string,
@@ -150,13 +177,7 @@ export class SupplyService {
     if (!supplies) {
       return false;
     }
-    const validModulesMap: Record<string, string[]> = {
-      'human-design': validHumanDesignModules,
-      numerology: validNumerologyModules,
-      astrology: validAstrologyModules,
-      'perfect-plain': validPerfectPlainModules,
-    };
-    const expectedModules = validModulesMap[pillar];
+    const expectedModules = MODULOS_POR_PILAR[pillar];
     return expectedModules.every((e) => supplies.some((s) => s.module === e));
   }
 
@@ -177,6 +198,91 @@ export class SupplyService {
 
   async findPerfectPlainByUserId(userId: string) {
     return this.readModule(userId, 'perfect-plain', 'perfect-plain');
+  }
+
+  /**
+   * Spec 013: todos os módulos gerados de um pilar, para a tela da gestão.
+   * Posse validada por `UsersService.findOne` (ADMIN vê todos; Manager e
+   * Analista só os usuários que cadastraram). Sem cache: a gestão edita e
+   * precisa ler o estado atual.
+   */
+  async listarDaGestao(
+    userId: string,
+    pillar: string,
+    requester: Requester,
+  ): Promise<SupplyGestaoView[]> {
+    const modulos = this.modulosDoPilar(pillar);
+    await this.users.findOne(userId, requester);
+    const supplies =
+      (await this.supplyRepository.findByUserAndPillar(userId, pillar)) ?? [];
+    const ordenados = [...supplies].sort(
+      (a, b) => modulos.indexOf(a.module) - modulos.indexOf(b.module),
+    );
+    return this.comNomeDeQuemEditou(ordenados);
+  }
+
+  /**
+   * Spec 013: a gestão corrige **um** tópico de um módulo já gerado (título e
+   * itens). Posse validada como na leitura; grava quem editou e quando.
+   */
+  async editarTopico(
+    userId: string,
+    pillar: string,
+    module: string,
+    indice: number,
+    topico: { title: string; items: string[] },
+    requester: Requester,
+  ): Promise<SupplyGestaoView> {
+    if (!this.modulosDoPilar(pillar).includes(module)) {
+      throw new ConflictException(
+        `Módulo "${module}" inválido para o pilar "${pillar}".`,
+      );
+    }
+    await this.users.findOne(userId, requester);
+    const editado = await this.supplyRepository.atualizar(
+      this.supplyIdGenerator(userId, pillar, module),
+      (supply) =>
+        supply.editarTopico(
+          indice,
+          topico,
+          requester.id,
+          new Date().toISOString(),
+        ),
+    );
+    if (!editado) {
+      throw new NotFoundException(
+        'Nenhum material encontrado com essas informações',
+      );
+    }
+    // A página da usuária lê com cache (readModule): sem isso, ela veria o
+    // texto antigo por até 1h.
+    await this.cache.del(this.supplyCacheKey(pillar, module, userId));
+    const [view] = await this.comNomeDeQuemEditou([editado]);
+    return view;
+  }
+
+  private async comNomeDeQuemEditou(
+    supplies: Supply[],
+  ): Promise<SupplyGestaoView[]> {
+    const ids = supplies
+      .map((s) => s.editadoPor)
+      .filter((id): id is string => Boolean(id));
+    const nomes = ids.length
+      ? await this.users.nomesPorId(ids)
+      : new Map<string, string>();
+    return supplies.map((s) =>
+      Object.assign(s, {
+        editadoPorNome: s.editadoPor ? (nomes.get(s.editadoPor) ?? null) : null,
+      }),
+    );
+  }
+
+  private modulosDoPilar(pillar: string): readonly string[] {
+    const modulos = MODULOS_POR_PILAR[pillar];
+    if (!modulos) {
+      throw new ConflictException(`Pilar "${pillar}" inválido.`);
+    }
+    return modulos;
   }
 
   private readModule(userId: string, pillar: string, module: string) {

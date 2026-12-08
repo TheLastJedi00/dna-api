@@ -151,32 +151,43 @@ export class UsersService {
    * nunca é persistido (o retorno é objeto plano, não a entidade).
    */
   private async withCreatorNames(users: User[]): Promise<UserView[]> {
-    const creatorIds = [
-      ...new Set(
-        users
-          .map((user) => user.createdBy)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    const nameById = new Map<string, string>();
-
-    const profiles = await this.repository.findByIds(creatorIds);
-    for (const profile of profiles) {
-      nameById.set(profile.id, profile.fullName);
-    }
-
-    const withoutProfile = creatorIds.filter((id) => !nameById.has(id));
-    const emails = await this.auth.findEmailsByIds(withoutProfile);
-    for (const [id, email] of emails) {
-      nameById.set(id, email);
-    }
-
+    const nameById = await this.nomesPorId(
+      users
+        .map((user) => user.createdBy)
+        .filter((id): id is string => Boolean(id)),
+    );
     return users.map((user) => ({
       ...user,
       createdByName: user.createdBy
         ? (nameById.get(user.createdBy) ?? null)
         : null,
     }));
+  }
+
+  /**
+   * Nome de exibição de cada id, em lote: `fullName` do perfil em `users`;
+   * sem perfil (caso do Manager), o e-mail de acesso no Firebase Auth. Id de
+   * conta excluída fica fora do mapa. Usado também pela gestão da análise
+   * (spec 013, nome de quem editou).
+   */
+  async nomesPorId(ids: string[]): Promise<Map<string, string>> {
+    const distintos = [...new Set(ids)];
+    const nameById = new Map<string, string>();
+    if (distintos.length === 0) {
+      return nameById;
+    }
+
+    const profiles = await this.repository.findByIds(distintos);
+    for (const profile of profiles) {
+      nameById.set(profile.id, profile.fullName);
+    }
+
+    const withoutProfile = distintos.filter((id) => !nameById.has(id));
+    const emails = await this.auth.findEmailsByIds(withoutProfile);
+    for (const [id, email] of emails) {
+      nameById.set(id, email);
+    }
+    return nameById;
   }
 
   /** Entidade completa (com os métodos de domínio). Consumida internamente. */

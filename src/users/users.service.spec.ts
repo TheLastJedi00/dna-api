@@ -419,6 +419,68 @@ describe('UsersService — CRUD de usuários', () => {
 
       expect(owned.isActive).toBe(false);
     });
+
+    // Spec 013: a gestão da análise (supply) usa findOne com o requester.
+    describe('findOne com requester (gestão da análise)', () => {
+      it('MANAGER não acessa usuário cadastrado por outra pessoa (403)', async () => {
+        repo.findById.mockResolvedValue(userOf('Bruna', 'analyst-2'));
+        await expect(
+          service.findOne('Bruna', { id: 'manager-1', roles: ['MANAGER'] }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      });
+
+      it('ANALYST acessa o usuário que cadastrou', async () => {
+        const owned = userOf('Ana', 'analyst-1');
+        repo.findById.mockResolvedValue(owned);
+        await expect(
+          service.findOne('Ana', { id: 'analyst-1', roles: ['ANALYST'] }),
+        ).resolves.toBe(owned);
+      });
+
+      it('ADMIN acessa usuário legado sem createdBy', async () => {
+        const legado = userOf('Lia');
+        repo.findById.mockResolvedValue(legado);
+        await expect(
+          service.findOne('Lia', { id: 'admin-1', roles: ['ADMIN'] }),
+        ).resolves.toBe(legado);
+      });
+
+      it('404 quando o usuário não existe', async () => {
+        repo.findById.mockResolvedValue(null);
+        await expect(
+          service.findOne('x', { id: 'admin-1', roles: ['ADMIN'] }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      });
+    });
+  });
+
+  // Spec 013: nome de quem editou a análise, mesma resolução do createdByName.
+  describe('nomesPorId', () => {
+    it('perfil primeiro; sem perfil, e-mail do Firebase; ids repetidos uma vez', async () => {
+      repo.findByIds.mockResolvedValue([
+        new User({ fullName: 'Bia Analista' }, 'analyst-1', ['ANALYST']),
+      ]);
+      auth.findEmailsByIds.mockResolvedValue(
+        new Map([['manager-1', 'gerente@example.com']]),
+      );
+
+      const nomes = await service.nomesPorId([
+        'analyst-1',
+        'manager-1',
+        'analyst-1',
+      ]);
+
+      expect(repo.findByIds).toHaveBeenCalledWith(['analyst-1', 'manager-1']);
+      expect(auth.findEmailsByIds).toHaveBeenCalledWith(['manager-1']);
+      expect(nomes.get('analyst-1')).toBe('Bia Analista');
+      expect(nomes.get('manager-1')).toBe('gerente@example.com');
+    });
+
+    it('lista vazia não consulta nada', async () => {
+      const nomes = await service.nomesPorId([]);
+      expect(nomes.size).toBe(0);
+      expect(repo.findByIds).not.toHaveBeenCalled();
+    });
   });
 
   describe('reactivate', () => {

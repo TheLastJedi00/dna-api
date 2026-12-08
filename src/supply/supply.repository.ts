@@ -1,23 +1,45 @@
 import { Injectable } from '@nestjs/common';
-import { Supply, Topic } from './entities/supply.entity';
+import { Supply } from './entities/supply.entity';
 import * as admin from 'firebase-admin';
 import { getFirestore } from '../firebase/firebase.module';
-import {
-  instanceToPlain,
-  plainToClass,
-  plainToInstance,
-} from 'class-transformer';
+import { toFirestoreData } from '../firebase/to-firestore';
 
 @Injectable()
 export class SupplyRepository {
   private readonly db: admin.firestore.CollectionReference;
+  private readonly firestore: admin.firestore.Firestore;
   constructor() {
-    this.db = getFirestore().collection('supplies');
+    this.firestore = getFirestore();
+    this.db = this.firestore.collection('supplies');
+  }
+
+  /**
+   * Spec 013: lê o módulo, aplica `alterar` e grava, numa transação — duas
+   * edições simultâneas de tópicos diferentes não se sobrescrevem. Módulo
+   * inexistente → `null`. Erro lançado por `alterar` desfaz e propaga.
+   */
+  async atualizar(
+    id: string,
+    alterar: (supply: Supply) => void,
+  ): Promise<Supply | null> {
+    const ref = this.db.doc(id);
+    return this.firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        return null;
+      }
+      const supply = Supply.fromDoc(
+        snap.data() as Parameters<typeof Supply.fromDoc>[0],
+      );
+      alterar(supply);
+      tx.set(ref, toFirestoreData(supply));
+      return supply;
+    });
   }
 
   async create(supply: Supply) {
-    const plain = instanceToPlain(supply);
-    await this.db.doc(supply.id).set(plain);
+    // toFirestore: o Firestore recusa `undefined` (editadoEm/editadoPor).
+    await this.db.doc(supply.id).set(toFirestoreData(supply));
     return supply;
   }
 
@@ -42,12 +64,7 @@ export class SupplyRepository {
     if (data === undefined) {
       return null;
     }
-    return new Supply(
-      data.pillar,
-      data.module,
-      data.userId,
-      data.topics.map((m) => m as Topic),
-    );
+    return Supply.fromDoc(data as Parameters<typeof Supply.fromDoc>[0]);
   }
 
   async findByUserAndPillar(userId, pillar) {
@@ -59,7 +76,7 @@ export class SupplyRepository {
       return null;
     }
     const supplies = snap.docs.map((d) => {
-      return plainToInstance(Supply, d.data());
+      return Supply.fromDoc(d.data() as Parameters<typeof Supply.fromDoc>[0]);
     });
     return supplies;
   }
