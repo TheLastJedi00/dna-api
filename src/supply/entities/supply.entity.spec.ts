@@ -29,3 +29,35 @@ describe('Supply.fromDoc', () => {
     expect(s.editadoPor).toBe('analista-1');
   });
 });
+
+describe('Supply.editarTopico', () => {
+  const novo = () =>
+    new Supply('astrology', 'sol', 'u1', [
+      { title: 'A', items: ['a1'] },
+      { title: 'B', items: ['b1', 'b2'] },
+    ]);
+
+  it('troca só o tópico do índice e grava a marca de edição', () => {
+    const s = novo();
+    s.editarTopico(
+      1,
+      { title: 'B2', items: ['x'] },
+      'analista-1',
+      '2026-12-08T12:00:00.000Z',
+    );
+    expect(s.topics).toEqual([
+      { title: 'A', items: ['a1'] },
+      { title: 'B2', items: ['x'] },
+    ]);
+    expect(s.editadoPor).toBe('analista-1');
+    expect(s.editadoEm).toBe('2026-12-08T12:00:00.000Z');
+  });
+
+  it.each([-1, 2, 1.5, NaN])('índice %p fora da lista → 404', (i) => {
+    const s = novo();
+    expect(() =>
+      s.editarTopico(i, { title: 'X', items: ['x'] }, 'a', 'agora'),
+    ).toThrow('Tópico não encontrado.');
+    expect(s.editadoPor).toBeUndefined();
+  });
+});

@@ -7,8 +7,34 @@ import { toFirestoreData } from '../firebase/to-firestore';
 @Injectable()
 export class SupplyRepository {
   private readonly db: admin.firestore.CollectionReference;
+  private readonly firestore: admin.firestore.Firestore;
   constructor() {
-    this.db = getFirestore().collection('supplies');
+    this.firestore = getFirestore();
+    this.db = this.firestore.collection('supplies');
+  }
+
+  /**
+   * Spec 013: lê o módulo, aplica `alterar` e grava, numa transação — duas
+   * edições simultâneas de tópicos diferentes não se sobrescrevem. Módulo
+   * inexistente → `null`. Erro lançado por `alterar` desfaz e propaga.
+   */
+  async atualizar(
+    id: string,
+    alterar: (supply: Supply) => void,
+  ): Promise<Supply | null> {
+    const ref = this.db.doc(id);
+    return this.firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        return null;
+      }
+      const supply = Supply.fromDoc(
+        snap.data() as Parameters<typeof Supply.fromDoc>[0],
+      );
+      alterar(supply);
+      tx.set(ref, toFirestoreData(supply));
+      return supply;
+    });
   }
 
   async create(supply: Supply) {
