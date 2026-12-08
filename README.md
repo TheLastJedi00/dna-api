@@ -116,7 +116,7 @@ release ser validada). Senha provisória vencida é importada sem senha.
 |------|------|
 | `ADMIN` | Super-usuário: tudo, incluindo **todos** os usuários (mesmo os sem vínculo) |
 | `MANAGER` | Gerencia **Analistas** + os usuários **que ele mesmo cadastrou** |
-| `ANALYST` | Gerencia apenas os usuários **que ele mesmo cadastrou**. Sem acesso a `/analysts` |
+| `ANALYST` | Gerencia apenas os usuários **que ele mesmo cadastrou** (inclusive lê e corrige a análise deles). Sem acesso a `/analysts` |
 | `USER` | O usuário (cliente): acessa apenas os próprios dados |
 
 Todo usuário guarda `createdBy` = id de quem o cadastrou (vem **do token**, nunca do
@@ -292,6 +292,27 @@ pilares** (Desenho Humano, Numerologia, Astrologia) para gerar um plano único.
 - `POST /supply/perfect-plain/:userId` — gera (requer os 3 pilares preenchidos).
 - `GET /supply/perfect-plain/:userId` — lê o plano gerado (OwnershipGuard).
 - `GET /supply/check/:userId/perfect-plain` — existência.
+
+## Análise dos pilares na gestão (spec 013)
+
+A gestão lê e corrige o texto gerado pela IA (o *supply*) sem passar pelas rotas da
+usuária. Roles `ADMIN`, `MANAGER` e `ANALYST`, com a **mesma posse** de `/users/:id`:
+Manager e Analista só nos usuários que cadastraram (`createdBy`), `ADMIN` em todos.
+Usuário de outra pessoa → **403**; usuário inexistente → **404**.
+
+- `GET /supply/gestao/:userId/:pillar` — todos os módulos gerados do pilar, na ordem
+  do pilar, com `editadoEm`, `editadoPor` e `editadoPorNome`; `[]` se nada foi gerado.
+  `:pillar` = `human-design` · `numerology` · `astrology` · `perfect-plain` (outro → 409).
+- `PATCH /supply/gestao/:userId/:pillar/:module/topicos/:indice` — troca **um** tópico.
+  Corpo: `{ "title": string, "items": string[] }` — título até 200 caracteres; de 1 a
+  30 itens, cada um até 2.000, não vazios (espaços aparados). Grava `editadoPor` e
+  `editadoEm`, invalida o cache da leitura da usuária e devolve o módulo. Módulo fora
+  do pilar → 409; módulo não gerado ou índice fora da lista → 404. A troca roda numa
+  transação: edições de tópicos diferentes não se sobrescrevem.
+
+`POST /supply/...` de um módulo que já existe devolve o existente sem chamar a IA, então
+uma edição manual nunca é apagada. Uma futura regeração terá de pedir confirmação
+explícita quando o módulo tiver `editadoEm`.
 
 ## Health
 
