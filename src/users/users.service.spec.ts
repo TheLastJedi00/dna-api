@@ -454,6 +454,35 @@ describe('UsersService — CRUD de usuários', () => {
     });
   });
 
+  // Spec 013: nome de quem editou a análise, mesma resolução do createdByName.
+  describe('nomesPorId', () => {
+    it('perfil primeiro; sem perfil, e-mail do Firebase; ids repetidos uma vez', async () => {
+      repo.findByIds.mockResolvedValue([
+        new User({ fullName: 'Bia Analista' }, 'analyst-1', ['ANALYST']),
+      ]);
+      auth.findEmailsByIds.mockResolvedValue(
+        new Map([['manager-1', 'gerente@example.com']]),
+      );
+
+      const nomes = await service.nomesPorId([
+        'analyst-1',
+        'manager-1',
+        'analyst-1',
+      ]);
+
+      expect(repo.findByIds).toHaveBeenCalledWith(['analyst-1', 'manager-1']);
+      expect(auth.findEmailsByIds).toHaveBeenCalledWith(['manager-1']);
+      expect(nomes.get('analyst-1')).toBe('Bia Analista');
+      expect(nomes.get('manager-1')).toBe('gerente@example.com');
+    });
+
+    it('lista vazia não consulta nada', async () => {
+      const nomes = await service.nomesPorId([]);
+      expect(nomes.size).toBe(0);
+      expect(repo.findByIds).not.toHaveBeenCalled();
+    });
+  });
+
   describe('reactivate', () => {
     it('reativa e persiste', async () => {
       const u = makeUser('Ana', false);

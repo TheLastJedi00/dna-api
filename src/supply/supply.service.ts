@@ -31,6 +31,9 @@ const MODULOS_POR_PILAR: Record<string, readonly string[]> = {
   'perfect-plain': validPerfectPlainModules,
 };
 
+/** Módulo como sai para a gestão: + nome de quem editou (transiente). */
+export type SupplyGestaoView = Supply & { editadoPorNome: string | null };
+
 /** Quem pede, como sai do token (`@Ownership`). */
 export interface Requester {
   id: string;
@@ -197,13 +200,30 @@ export class SupplyService {
     userId: string,
     pillar: string,
     requester: Requester,
-  ): Promise<Supply[]> {
+  ): Promise<SupplyGestaoView[]> {
     const modulos = this.modulosDoPilar(pillar);
     await this.users.findOne(userId, requester);
     const supplies =
       (await this.supplyRepository.findByUserAndPillar(userId, pillar)) ?? [];
-    return [...supplies].sort(
+    const ordenados = [...supplies].sort(
       (a, b) => modulos.indexOf(a.module) - modulos.indexOf(b.module),
+    );
+    return this.comNomeDeQuemEditou(ordenados);
+  }
+
+  private async comNomeDeQuemEditou(
+    supplies: Supply[],
+  ): Promise<SupplyGestaoView[]> {
+    const ids = supplies
+      .map((s) => s.editadoPor)
+      .filter((id): id is string => Boolean(id));
+    const nomes = ids.length
+      ? await this.users.nomesPorId(ids)
+      : new Map<string, string>();
+    return supplies.map((s) =>
+      Object.assign(s, {
+        editadoPorNome: s.editadoPor ? (nomes.get(s.editadoPor) ?? null) : null,
+      }),
     );
   }
 

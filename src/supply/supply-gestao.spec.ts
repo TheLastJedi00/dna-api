@@ -97,6 +97,27 @@ describe('SupplyService — gestão da análise', () => {
       expect(repo.findByUserAndPillar).toHaveBeenCalledWith('u1', 'astrology');
     });
 
+    it('traz o nome de quem editou (editadoPorNome), resolvido em lote', async () => {
+      repo.findByUserAndPillar.mockResolvedValue([
+        supply('astrology', 'sol', {
+          editadoPor: 'analista-1',
+          editadoEm: '2026-12-08T12:00:00.000Z',
+        }),
+        supply('astrology', 'lua'),
+      ]);
+      users.nomesPorId.mockResolvedValue(new Map([['analista-1', 'Bia']]));
+
+      const lista = await service.listarDaGestao('u1', 'astrology', requester);
+
+      expect(users.nomesPorId).toHaveBeenCalledWith(['analista-1']);
+      expect(lista[0]).toMatchObject({
+        module: 'sol',
+        editadoPor: 'analista-1',
+        editadoPorNome: 'Bia',
+      });
+      expect(lista[1].editadoPorNome).toBeNull();
+    });
+
     it('aceita o Plano Perfeito', async () => {
       repo.findByUserAndPillar.mockResolvedValue([
         supply('perfect-plain', 'perfect-plain'),
