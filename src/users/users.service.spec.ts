@@ -419,6 +419,39 @@ describe('UsersService — CRUD de usuários', () => {
 
       expect(owned.isActive).toBe(false);
     });
+
+    // Spec 013: a gestão da análise (supply) usa findOne com o requester.
+    describe('findOne com requester (gestão da análise)', () => {
+      it('MANAGER não acessa usuário cadastrado por outra pessoa (403)', async () => {
+        repo.findById.mockResolvedValue(userOf('Bruna', 'analyst-2'));
+        await expect(
+          service.findOne('Bruna', { id: 'manager-1', roles: ['MANAGER'] }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      });
+
+      it('ANALYST acessa o usuário que cadastrou', async () => {
+        const owned = userOf('Ana', 'analyst-1');
+        repo.findById.mockResolvedValue(owned);
+        await expect(
+          service.findOne('Ana', { id: 'analyst-1', roles: ['ANALYST'] }),
+        ).resolves.toBe(owned);
+      });
+
+      it('ADMIN acessa usuário legado sem createdBy', async () => {
+        const legado = userOf('Lia');
+        repo.findById.mockResolvedValue(legado);
+        await expect(
+          service.findOne('Lia', { id: 'admin-1', roles: ['ADMIN'] }),
+        ).resolves.toBe(legado);
+      });
+
+      it('404 quando o usuário não existe', async () => {
+        repo.findById.mockResolvedValue(null);
+        await expect(
+          service.findOne('x', { id: 'admin-1', roles: ['ADMIN'] }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      });
+    });
   });
 
   describe('reactivate', () => {
