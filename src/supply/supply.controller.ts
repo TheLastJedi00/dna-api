@@ -1,4 +1,14 @@
-import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { EditarTopicoDto } from './dto/editar-topico.dto';
 import { SupplyService } from './supply.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
@@ -79,6 +89,27 @@ export class SupplyController {
       id: requesterId,
       roles: requesterRoles,
     });
+  }
+
+  @Patch('gestao/:userId/:pillar/:module/topicos/:indice')
+  @Role(Roles.ADMIN, Roles.MANAGER, Roles.ANALYST)
+  async editarTopico(
+    @Param('userId') userId: string,
+    @Param('pillar') pillar: string,
+    @Param('module') module: string,
+    @Param('indice', ParseIntPipe) indice: number,
+    @Body() topico: EditarTopicoDto,
+    @Ownership('id') requesterId: string,
+    @Ownership('roles') requesterRoles: string[],
+  ) {
+    return await this.service.editarTopico(
+      userId,
+      pillar,
+      module,
+      indice,
+      topico,
+      { id: requesterId, roles: requesterRoles },
+    );
   }
 
   @Get('check/:userId/:pillar')

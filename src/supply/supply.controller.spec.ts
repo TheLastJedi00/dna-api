@@ -6,6 +6,7 @@ import { SupplyController } from './supply.controller';
 describe('SupplyController — gestão', () => {
   const service = {
     listarDaGestao: jest.fn().mockResolvedValue([]),
+    editarTopico: jest.fn().mockResolvedValue({}),
   };
   const controller = new SupplyController(service as never);
   const roles = (metodo: keyof SupplyController) =>
@@ -25,6 +26,35 @@ describe('SupplyController — gestão', () => {
 
   it('GET gestao: ADMIN, MANAGER e ANALYST (USER fica de fora)', () => {
     expect(roles('listarDaGestao')).toEqual([
+      Roles.ADMIN,
+      Roles.MANAGER,
+      Roles.ANALYST,
+    ]);
+  });
+
+  it('PATCH tópico repassa módulo, índice, corpo e quem pede', async () => {
+    const corpo = { title: 'T', items: ['a'] };
+    await controller.editarTopico(
+      'u1',
+      'numerology',
+      'missao',
+      2,
+      corpo,
+      'm-1',
+      ['MANAGER'],
+    );
+    expect(service.editarTopico).toHaveBeenCalledWith(
+      'u1',
+      'numerology',
+      'missao',
+      2,
+      corpo,
+      { id: 'm-1', roles: ['MANAGER'] },
+    );
+  });
+
+  it('PATCH tópico: ADMIN, MANAGER e ANALYST', () => {
+    expect(roles('editarTopico')).toEqual([
       Roles.ADMIN,
       Roles.MANAGER,
       Roles.ANALYST,

@@ -26,7 +26,7 @@ describe('SupplyService — gestão da análise', () => {
     findById: jest.Mock;
     create: jest.Mock;
     findByUserAndPillar: jest.Mock;
-    atualizarTopico: jest.Mock;
+    atualizar: jest.Mock;
   };
   let cache: { del: jest.Mock; getOrSet: jest.Mock };
   let gemini: { generateTopics: jest.Mock };
@@ -40,7 +40,7 @@ describe('SupplyService — gestão da análise', () => {
       findById: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
       findByUserAndPillar: jest.fn().mockResolvedValue(null),
-      atualizarTopico: jest.fn(),
+      atualizar: jest.fn(),
     };
     cache = { del: jest.fn(), getOrSet: jest.fn() };
     gemini = { generateTopics: jest.fn() };
@@ -128,6 +128,83 @@ describe('SupplyService — gestão da análise', () => {
         requester,
       );
       expect(lista).toHaveLength(1);
+    });
+  });
+
+  describe('editarTopico', () => {
+    const topico = { title: 'Novo', items: ['x'] };
+    const agora = new Date('2026-12-08T12:00:00.000Z');
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: agora });
+      repo.atualizar = jest
+        .fn()
+        .mockImplementation((_id: string, alterar: (s: Supply) => void) => {
+          const s = supply('astrology', 'sol');
+          alterar(s);
+          return Promise.resolve(s);
+        });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('valida a posse, troca o tópico e devolve o módulo com o nome de quem editou', async () => {
+      users.nomesPorId.mockResolvedValue(new Map([['analista-1', 'Bia']]));
+
+      const res = await service.editarTopico(
+        'u1',
+        'astrology',
+        'sol',
+        0,
+        topico,
+        requester,
+      );
+
+      expect(users.findOne).toHaveBeenCalledWith('u1', requester);
+      expect(repo.atualizar).toHaveBeenCalledWith(
+        'u1-astrology-sol',
+        expect.any(Function),
+      );
+      expect(res.topics[0]).toEqual(topico);
+      expect(res).toMatchObject({
+        editadoPor: 'analista-1',
+        editadoEm: agora.toISOString(),
+        editadoPorNome: 'Bia',
+      });
+    });
+
+    it('sem posse → 403, sem gravar', async () => {
+      users.findOne.mockRejectedValue(new ForbiddenException());
+      await expect(
+        service.editarTopico('u1', 'astrology', 'sol', 0, topico, requester),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.atualizar).not.toHaveBeenCalled();
+    });
+
+    it('módulo não gerado → 404', async () => {
+      repo.atualizar.mockResolvedValue(null);
+      await expect(
+        service.editarTopico('u1', 'astrology', 'sol', 0, topico, requester),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('módulo que não é do pilar → 409, sem gravar', async () => {
+      await expect(
+        service.editarTopico(
+          'u1',
+          'astrology',
+          'motivacao',
+          0,
+          topico,
+          requester,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(repo.atualizar).not.toHaveBeenCalled();
+    });
+
+    it('índice fora da lista → 404', async () => {
+      await expect(
+        service.editarTopico('u1', 'astrology', 'sol', 5, topico, requester),
+      ).rejects.toThrow('Tópico não encontrado.');
     });
   });
 });

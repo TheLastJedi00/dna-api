@@ -211,6 +211,43 @@ export class SupplyService {
     return this.comNomeDeQuemEditou(ordenados);
   }
 
+  /**
+   * Spec 013: a gestão corrige **um** tópico de um módulo já gerado (título e
+   * itens). Posse validada como na leitura; grava quem editou e quando.
+   */
+  async editarTopico(
+    userId: string,
+    pillar: string,
+    module: string,
+    indice: number,
+    topico: { title: string; items: string[] },
+    requester: Requester,
+  ): Promise<SupplyGestaoView> {
+    if (!this.modulosDoPilar(pillar).includes(module)) {
+      throw new ConflictException(
+        `Módulo "${module}" inválido para o pilar "${pillar}".`,
+      );
+    }
+    await this.users.findOne(userId, requester);
+    const editado = await this.supplyRepository.atualizar(
+      this.supplyIdGenerator(userId, pillar, module),
+      (supply) =>
+        supply.editarTopico(
+          indice,
+          topico,
+          requester.id,
+          new Date().toISOString(),
+        ),
+    );
+    if (!editado) {
+      throw new NotFoundException(
+        'Nenhum material encontrado com essas informações',
+      );
+    }
+    const [view] = await this.comNomeDeQuemEditou([editado]);
+    return view;
+  }
+
   private async comNomeDeQuemEditou(
     supplies: Supply[],
   ): Promise<SupplyGestaoView[]> {
