@@ -244,6 +244,9 @@ export class SupplyService {
         'Nenhum material encontrado com essas informações',
       );
     }
+    // A página da usuária lê com cache (readModule): sem isso, ela veria o
+    // texto antigo por até 1h.
+    await this.cache.del(this.supplyCacheKey(pillar, module, userId));
     const [view] = await this.comNomeDeQuemEditou([editado]);
     return view;
   }

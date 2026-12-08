@@ -172,6 +172,26 @@ describe('SupplyService — gestão da análise', () => {
       });
     });
 
+    it('invalida o cache da leitura da usuária (texto novo na hora)', async () => {
+      await service.editarTopico(
+        'u1',
+        'astrology',
+        'sol',
+        0,
+        topico,
+        requester,
+      );
+      expect(cache.del).toHaveBeenCalledWith('supply:astrology:sol:u1');
+    });
+
+    it('falha ao gravar não mexe no cache', async () => {
+      repo.atualizar.mockResolvedValue(null);
+      await expect(
+        service.editarTopico('u1', 'astrology', 'sol', 0, topico, requester),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(cache.del).not.toHaveBeenCalled();
+    });
+
     it('sem posse → 403, sem gravar', async () => {
       users.findOne.mockRejectedValue(new ForbiddenException());
       await expect(
