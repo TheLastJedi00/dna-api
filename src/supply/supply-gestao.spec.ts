@@ -1,0 +1,112 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { SupplyService } from './supply.service';
+import { Supply } from './entities/supply.entity';
+
+/**
+ * Spec 013: leitura (e edição) da análise pela gestão — Manager, Analista e
+ * ADMIN, sempre com a posse (`createdBy`) validada por UsersService.findOne.
+ */
+const requester = { id: 'analista-1', roles: ['ANALYST'] };
+
+function supply(pillar: string, module: string, extra: Partial<Supply> = {}) {
+  const s = new Supply(pillar, module, 'u1', [
+    { title: `T ${module}`, items: ['a', 'b'] },
+  ]);
+  return Object.assign(s, extra);
+}
+
+describe('SupplyService — gestão da análise', () => {
+  let service: SupplyService;
+  let users: { findOne: jest.Mock; nomesPorId: jest.Mock };
+  let repo: {
+    findById: jest.Mock;
+    create: jest.Mock;
+    findByUserAndPillar: jest.Mock;
+    atualizarTopico: jest.Mock;
+  };
+  let cache: { del: jest.Mock; getOrSet: jest.Mock };
+  let gemini: { generateTopics: jest.Mock };
+
+  beforeEach(() => {
+    users = {
+      findOne: jest.fn().mockResolvedValue({ id: 'u1' }),
+      nomesPorId: jest.fn().mockResolvedValue(new Map()),
+    };
+    repo = {
+      findById: jest.fn().mockResolvedValue(null),
+      create: jest.fn(),
+      findByUserAndPillar: jest.fn().mockResolvedValue(null),
+      atualizarTopico: jest.fn(),
+    };
+    cache = { del: jest.fn(), getOrSet: jest.fn() };
+    gemini = { generateTopics: jest.fn() };
+    service = new SupplyService(
+      gemini as any,
+      {} as any,
+      {} as any,
+      users as any,
+      {} as any,
+      repo as any,
+      {} as any,
+      cache as any,
+    );
+  });
+
+  describe('listarDaGestao', () => {
+    it('valida a posse com o requester antes de ler', async () => {
+      users.findOne.mockRejectedValue(new ForbiddenException());
+      await expect(
+        service.listarDaGestao('u1', 'astrology', requester),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(users.findOne).toHaveBeenCalledWith('u1', requester);
+      expect(repo.findByUserAndPillar).not.toHaveBeenCalled();
+    });
+
+    it('usuário inexistente → 404', async () => {
+      users.findOne.mockRejectedValue(new NotFoundException());
+      await expect(
+        service.listarDaGestao('x', 'astrology', requester),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('pilar inválido → 409, sem consultar a posse', async () => {
+      await expect(
+        service.listarDaGestao('u1', 'tarot', requester),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(users.findOne).not.toHaveBeenCalled();
+    });
+
+    it('sem análise gerada → []', async () => {
+      await expect(
+        service.listarDaGestao('u1', 'numerology', requester),
+      ).resolves.toEqual([]);
+    });
+
+    it('devolve os módulos na ordem do pilar', async () => {
+      repo.findByUserAndPillar.mockResolvedValue([
+        supply('astrology', 'conclusao'),
+        supply('astrology', 'lua'),
+        supply('astrology', 'sol'),
+      ]);
+      const lista = await service.listarDaGestao('u1', 'astrology', requester);
+      expect(lista.map((s) => s.module)).toEqual(['sol', 'lua', 'conclusao']);
+      expect(repo.findByUserAndPillar).toHaveBeenCalledWith('u1', 'astrology');
+    });
+
+    it('aceita o Plano Perfeito', async () => {
+      repo.findByUserAndPillar.mockResolvedValue([
+        supply('perfect-plain', 'perfect-plain'),
+      ]);
+      const lista = await service.listarDaGestao(
+        'u1',
+        'perfect-plain',
+        requester,
+      );
+      expect(lista).toHaveLength(1);
+    });
+  });
+});

@@ -23,6 +23,20 @@ import { estaARevisar, Revisao } from '../common/revisao';
 
 const SUPPLY_CACHE_TTL = 60 * 60; // 1h
 
+/** Módulos de cada pilar, na ordem em que a análise é gerada e exibida. */
+const MODULOS_POR_PILAR: Record<string, readonly string[]> = {
+  'human-design': validHumanDesignModules,
+  numerology: validNumerologyModules,
+  astrology: validAstrologyModules,
+  'perfect-plain': validPerfectPlainModules,
+};
+
+/** Quem pede, como sai do token (`@Ownership`). */
+export interface Requester {
+  id: string;
+  roles: string[];
+}
+
 @Injectable()
 export class SupplyService {
   constructor(
@@ -150,13 +164,7 @@ export class SupplyService {
     if (!supplies) {
       return false;
     }
-    const validModulesMap: Record<string, string[]> = {
-      'human-design': validHumanDesignModules,
-      numerology: validNumerologyModules,
-      astrology: validAstrologyModules,
-      'perfect-plain': validPerfectPlainModules,
-    };
-    const expectedModules = validModulesMap[pillar];
+    const expectedModules = MODULOS_POR_PILAR[pillar];
     return expectedModules.every((e) => supplies.some((s) => s.module === e));
   }
 
@@ -177,6 +185,34 @@ export class SupplyService {
 
   async findPerfectPlainByUserId(userId: string) {
     return this.readModule(userId, 'perfect-plain', 'perfect-plain');
+  }
+
+  /**
+   * Spec 013: todos os módulos gerados de um pilar, para a tela da gestão.
+   * Posse validada por `UsersService.findOne` (ADMIN vê todos; Manager e
+   * Analista só os usuários que cadastraram). Sem cache: a gestão edita e
+   * precisa ler o estado atual.
+   */
+  async listarDaGestao(
+    userId: string,
+    pillar: string,
+    requester: Requester,
+  ): Promise<Supply[]> {
+    const modulos = this.modulosDoPilar(pillar);
+    await this.users.findOne(userId, requester);
+    const supplies =
+      (await this.supplyRepository.findByUserAndPillar(userId, pillar)) ?? [];
+    return [...supplies].sort(
+      (a, b) => modulos.indexOf(a.module) - modulos.indexOf(b.module),
+    );
+  }
+
+  private modulosDoPilar(pillar: string): readonly string[] {
+    const modulos = MODULOS_POR_PILAR[pillar];
+    if (!modulos) {
+      throw new ConflictException(`Pilar "${pillar}" inválido.`);
+    }
+    return modulos;
   }
 
   private readModule(userId: string, pillar: string, module: string) {
