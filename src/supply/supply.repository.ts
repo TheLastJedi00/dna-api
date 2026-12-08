@@ -1,12 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Supply, Topic } from './entities/supply.entity';
+import { Supply } from './entities/supply.entity';
 import * as admin from 'firebase-admin';
 import { getFirestore } from '../firebase/firebase.module';
-import {
-  instanceToPlain,
-  plainToClass,
-  plainToInstance,
-} from 'class-transformer';
+import { toFirestoreData } from '../firebase/to-firestore';
 
 @Injectable()
 export class SupplyRepository {
@@ -16,8 +12,8 @@ export class SupplyRepository {
   }
 
   async create(supply: Supply) {
-    const plain = instanceToPlain(supply);
-    await this.db.doc(supply.id).set(plain);
+    // toFirestore: o Firestore recusa `undefined` (editadoEm/editadoPor).
+    await this.db.doc(supply.id).set(toFirestoreData(supply));
     return supply;
   }
 
@@ -42,12 +38,7 @@ export class SupplyRepository {
     if (data === undefined) {
       return null;
     }
-    return new Supply(
-      data.pillar,
-      data.module,
-      data.userId,
-      data.topics.map((m) => m as Topic),
-    );
+    return Supply.fromDoc(data as Parameters<typeof Supply.fromDoc>[0]);
   }
 
   async findByUserAndPillar(userId, pillar) {
@@ -59,7 +50,7 @@ export class SupplyRepository {
       return null;
     }
     const supplies = snap.docs.map((d) => {
-      return plainToInstance(Supply, d.data());
+      return Supply.fromDoc(d.data() as Parameters<typeof Supply.fromDoc>[0]);
     });
     return supplies;
   }

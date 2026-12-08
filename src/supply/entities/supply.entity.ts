@@ -138,6 +138,30 @@ export class Supply {
     | PerfectPlainModuleType;
   userId!: string;
   topics!: Topic[];
+  /** Spec 013: última edição manual (ISO). Ausente = texto como a IA gerou. */
+  editadoEm?: string;
+  /** Spec 013: id de quem fez a última edição manual. */
+  editadoPor?: string;
+
+  /** Documento do Firestore → entidade, preservando a marca de edição. */
+  static fromDoc(data: {
+    pillar: string;
+    module: string;
+    userId: string;
+    topics: Topic[];
+    editadoEm?: string;
+    editadoPor?: string;
+  }): Supply {
+    const supply = new Supply(
+      data.pillar,
+      data.module,
+      data.userId,
+      data.topics.map((t) => ({ title: t.title, items: [...t.items] })),
+    );
+    supply.editadoEm = data.editadoEm;
+    supply.editadoPor = data.editadoPor;
+    return supply;
+  }
 
   constructor(pillar: string, module: string, userId: string, topics: Topic[]) {
     this.pillar = pillar;
