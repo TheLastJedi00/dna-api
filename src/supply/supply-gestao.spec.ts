@@ -227,4 +227,26 @@ describe('SupplyService — gestão da análise', () => {
       ).rejects.toThrow('Tópico não encontrado.');
     });
   });
+
+  // Decisão 2 / achado C1: gerar de novo não pode apagar uma edição manual.
+  describe('POST de módulo já editado', () => {
+    it('devolve o existente sem chamar a IA nem gravar', async () => {
+      const editado = supply('astrology', 'sol', {
+        editadoPor: 'analista-1',
+        editadoEm: '2026-12-08T12:00:00.000Z',
+      });
+      repo.findById.mockResolvedValue(editado);
+
+      const res = await service.createModuleByUserIdAndPillar(
+        'u1',
+        'astrology',
+        'sol',
+      );
+
+      expect(res).toBe(editado);
+      expect(gemini.generateTopics).not.toHaveBeenCalled();
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(res.editadoEm).toBe('2026-12-08T12:00:00.000Z');
+    });
+  });
 });

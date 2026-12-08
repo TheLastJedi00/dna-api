@@ -105,6 +105,16 @@ export class SupplyService {
     throw new ConflictException(`Pilar "${pillar}" inválido.`);
   }
 
+  /**
+   * Gera o módulo com a IA **só se ainda não existe**: o existente volta
+   * intacto, inclusive com edições manuais da gestão (spec 013).
+   *
+   * Regra da spec 013 (decisão 2) para uma futura regeração: o id é
+   * determinístico e `create` usa `set()`, então regerar sobrescreveria o
+   * documento inteiro. Um módulo com `editadoEm` só pode ser regerado com um
+   * `confirmarSubstituicao: true` explícito, depois de a tela avisar "Isso
+   * substitui as edições manuais".
+   */
   async createModuleByUserIdAndPillar(
     id: string,
     pillar: string,
