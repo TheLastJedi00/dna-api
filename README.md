@@ -44,7 +44,7 @@ Veja `.env.example`. Destaques:
 | `GEMINI_API_KEY` | sim | Chave da API do Gemini |
 | `GEMINI_MODEL` | não | Modelo do Gemini |
 | `REDIS_URL` | não | Habilita cache e rate-limit distribuído |
-| `ALLOWED_ORIGINS` | não | Origens permitidas no CORS (separar por vírgula) |
+| `ALLOWED_ORIGINS` | não | Origens permitidas no CORS (separar por vírgula). Produção: `https://app.matrizdna.com`, `https://app.matrizdna.com.br` e `https://dna-empresaria.vercel.app` (transição) |
 | `PORT` | não (8080) | Porta HTTP |
 
 ## Autenticação (Firebase Auth)
