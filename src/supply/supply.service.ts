@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -20,8 +21,11 @@ import { NumerologyService } from '../numerology/numerology.service';
 import { AstrologyService } from '../astrology/astrology.service';
 import { CacheService } from '../redis/cache.service';
 import { estaARevisar, Revisao } from '../common/revisao';
+import { mapComLimite } from '../common/concorrencia';
 
 const SUPPLY_CACHE_TTL = 60 * 60; // 1h
+/** Chamadas ao Gemini em paralelo ao gerar um pilar inteiro. */
+const GERACAO_SIMULTANEA = 5;
 
 /** Módulos de cada pilar, na ordem em que a análise é gerada e exibida. */
 const MODULOS_POR_PILAR: Record<string, readonly string[]> = {
@@ -140,33 +144,20 @@ export class SupplyService {
     return created;
   }
 
+  /**
+   * Gera o pilar inteiro. Os módulos vão ao Gemini em paralelo (até
+   * `GERACAO_SIMULTANEA` por vez): um a um, os 23 de numerologia passavam dos
+   * 300s da função na Vercel. Módulos já gerados são pulados, então uma nova
+   * tentativa continua de onde parou.
+   */
   async createFullPillarByUserId(userId: string, pillar: string) {
-    const createdModules: Supply[] = [];
-    let modules;
-    switch (pillar) {
-      case 'human-design':
-        modules = validHumanDesignModules;
-        break;
-      case 'numerology':
-        modules = validNumerologyModules;
-        break;
-      case 'astrology':
-        modules = validAstrologyModules;
-        break;
-      case 'perfect-plain':
-        modules = validPerfectPlainModules;
-        break;
+    const modules = MODULOS_POR_PILAR[pillar];
+    if (!modules) {
+      throw new BadRequestException(`Pilar inválido: ${pillar}`);
     }
-
-    for (const m of modules) {
-      const module = await this.createModuleByUserIdAndPillar(
-        userId,
-        pillar,
-        m,
-      );
-      createdModules.push(module);
-    }
-    return createdModules;
+    return mapComLimite(modules, GERACAO_SIMULTANEA, (m) =>
+      this.createModuleByUserIdAndPillar(userId, pillar, m),
+    );
   }
 
   async checkSupplyByUserIdAndPillar(userId: string, pillar: string) {

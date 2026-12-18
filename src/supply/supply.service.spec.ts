@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { SupplyService } from './supply.service';
+import { validNumerologyModules } from './entities/supply.entity';
 
 /**
  * Cobre a lógica nova do Plano Perfeito: geração combinando os 3 pilares e a
@@ -93,6 +94,40 @@ describe('SupplyService — perfect-plain', () => {
     );
     expect(result).toHaveLength(1);
     expect(gemini.generateTopics).toHaveBeenCalledTimes(1);
+  });
+
+  describe('pilar inteiro em paralelo (fix: timeout de 300s na Vercel)', () => {
+    it('gera os módulos de numerologia com até 5 chamadas ao Gemini por vez', async () => {
+      let emCurso = 0;
+      let pico = 0;
+      gemini.generateTopics.mockImplementation(async () => {
+        emCurso++;
+        pico = Math.max(pico, emCurso);
+        await new Promise((r) => setImmediate(r));
+        emCurso--;
+        return [{ title: 't', items: ['i'] }];
+      });
+
+      const result = await service.createFullPillarByUserId('u1', 'numerology');
+
+      expect(gemini.generateTopics).toHaveBeenCalledTimes(
+        validNumerologyModules.length,
+      );
+      expect(pico).toBe(5);
+      expect(result.map((s) => s.module)).toEqual(validNumerologyModules);
+    });
+
+    it('módulos já gerados são devolvidos sem nova chamada ao Gemini', async () => {
+      repo.findById.mockImplementation((id: string) =>
+        Promise.resolve(
+          id.endsWith('-motivacao') ? { module: 'motivacao' } : null,
+        ),
+      );
+      await service.createFullPillarByUserId('u1', 'numerology');
+      expect(gemini.generateTopics).toHaveBeenCalledTimes(
+        validNumerologyModules.length - 1,
+      );
+    });
   });
 
   describe('pilar "A revisar" bloqueia a geração (spec 012)', () => {
