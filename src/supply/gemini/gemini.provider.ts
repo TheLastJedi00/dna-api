@@ -31,16 +31,56 @@ export class GeminiProvider {
 
   topicArraySchema = z.array(this.topicSchema);
 
+  /** Tentativas por chamada quando o Gemini responde 429 (cota). */
+  private readonly maxTentativas = 3;
+  /** Espera antes da 2ª e da 3ª tentativa. */
+  private readonly esperaEntreTentativasMs = [2_000, 5_000];
+
+  private esperar(ms: number) {
+    return new Promise<void>((resolve) => setTimeout(resolve, ms));
+  }
+
+  private ehErroDeCota(e: unknown): boolean {
+    const { status, message } = (e ?? {}) as {
+      status?: number;
+      message?: string;
+    };
+    return (
+      status === 429 ||
+      !!message?.includes('429') ||
+      !!message?.includes('quota')
+    );
+  }
+
+  /**
+   * Chama o Gemini repetindo em 429: a geração de um pilar inteiro faz várias
+   * chamadas em paralelo e pode bater na cota por minuto.
+   */
+  private async generateContentComRetry(content: string) {
+    for (let tentativa = 1; ; tentativa++) {
+      try {
+        return await this.ai.models.generateContent({
+          model: this.model,
+          contents: content,
+          config: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: this.topicArraySchema,
+          },
+        });
+      } catch (e) {
+        if (!this.ehErroDeCota(e) || tentativa >= this.maxTentativas) throw e;
+        Logger.warn(
+          `Gemini 429, nova tentativa (${tentativa + 1}/${this.maxTentativas})`,
+          'GeminiProvider',
+        );
+        await this.esperar(this.esperaEntreTentativasMs[tentativa - 1]);
+      }
+    }
+  }
+
   async generateTopics(content: string) {
     try {
-      const response = await this.ai.models.generateContent({
-        model: this.model,
-        contents: content,
-        config: {
-          responseMimeType: 'application/json',
-          responseJsonSchema: this.topicArraySchema,
-        },
-      });
+      const response = await this.generateContentComRetry(content);
       const responseData = response.text;
       if (!responseData) {
         throw new Error('[Gemini Provider] Nenhuma resposta encontrada');
@@ -56,11 +96,7 @@ export class GeminiProvider {
       );
 
       // Erro de Cota (429)
-      if (
-        e?.status === 429 ||
-        e?.message?.includes('429') ||
-        e?.message?.includes('quota')
-      ) {
+      if (this.ehErroDeCota(e)) {
         throw new HttpException(
           'A Inteligência Artificial está sobrecarregada no momento. Tente novamente em alguns segundos.',
           HttpStatus.TOO_MANY_REQUESTS,
